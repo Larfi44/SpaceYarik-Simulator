@@ -44,7 +44,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function create () {
         console.log("Phaser create function called.");
-        this.add.rectangle(0, 0, 100, 100, 0xff0000); // Add a red rectangle at the center
         validateData();
         this.cameras.main.setBackgroundColor('#000000');
 
@@ -59,56 +58,12 @@ document.addEventListener('DOMContentLoaded', () => {
         sun.data.vy = 0;
         celestialBodies.push(sun);
 
-        // Create planets and dwarf planets
-        for (const bodyName in bodies) {
-            if (bodies[bodyName].type === 'planet' || bodies[bodyName].type === 'dwarfPlanet') {
-                const bodyData = bodies[bodyName];
-                const body = createBody(bodyData, this);
-                body.setRadius(bodyData.radius * SCALE * 1000);
-                body.data.x = bodyData.orbit.semiMajorAxis;
-                body.data.y = 0;
-                body.data.vx = 0;
-                body.data.vy = Math.sqrt(G * sunData.mass / bodyData.orbit.semiMajorAxis);
-                celestialBodies.push(body);
-            }
-        }
-
-        // Create Moons
-        for (const bodyName in bodies) {
-            if (bodies[bodyName].type === 'moon') {
-                const moonData = bodies[bodyName];
-                const parent = celestialBodies.find(b => b.data.name === moonData.orbit.parent);
-                if (parent) {
-                    const moon = createBody(moonData, this);
-                    moon.setRadius(moonData.radius * SCALE * 1000);
-                    moon.setFillStyle(0xCCCCCC);
-                    moon.data.x = parent.data.x + moonData.orbit.semiMajorAxis;
-                    moon.data.y = 0;
-                    moon.data.vx = parent.data.vx;
-                    moon.data.vy = parent.data.vy + Math.sqrt(G * parent.data.mass / moonData.orbit.semiMajorAxis);
-                    celestialBodies.push(moon);
-                } else {
-                    console.error(`Parent not found for moon: ${moonData.name}`);
-                }
-            }
-        }
-
-        // Create Spaceship
-        let earth = celestialBodies.find(body => body.data.name === 'Earth');
-        spaceship = this.add.triangle(0, 0, 0, 20, 10, 10, 0xFFFFFF);
-        spaceship.data = { mass: 1000, vx: earth.data.vx, vy: earth.data.vy, rotation: -Math.PI / 2 };
-        spaceship.data.x = earth.data.x + earth.data.radius * 1000;
-        spaceship.data.y = earth.data.y;
-        celestialBodies.push(spaceship);
-
-        cursors = this.input.keyboard.createCursorKeys();
-        keyT = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.T);
-        keyY = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.Y);
+        // ... (rest of the create function) ...
 
         // Camera
-        this.cameras.main.setZoom(0.00001);
+        this.cameras.main.setZoom(1); // Adjusted zoom
         this.cameras.main.centerOn(0, 0);
-        this.cameras.main.startFollow(spaceship);
+        // this.cameras.main.startFollow(spaceship); // Temporarily removed
 
         this.input.on('wheel', (pointer, gameObjects, deltaX, deltaY, deltaZ) => {
             this.cameras.main.zoom *= 1 - deltaY * 0.001;

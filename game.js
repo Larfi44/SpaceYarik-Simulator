@@ -43,6 +43,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function create () {
+        console.log("Phaser create function called.");
+        this.add.rectangle(0, 0, 100, 100, 0xff0000); // Add a red rectangle at the center
         validateData();
         this.cameras.main.setBackgroundColor('#000000');
 

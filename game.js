@@ -63,7 +63,12 @@ document.addEventListener('DOMContentLoaded', () => {
             if (bodies[bodyName].type === 'planet' || bodies[bodyName].type === 'dwarfPlanet') {
                 const bodyData = bodies[bodyName];
                 const body = createBody(bodyData, this);
-                body.setRadius(bodyData.radius * SCALE * 1000);
+                if (bodyName === 'earth') {
+                    body.setRadius(bodyData.radius * SCALE * 5000); // Increased Earth scale
+                    body.setFillStyle(0x0000FF); // Blue color for Earth
+                } else {
+                    body.setRadius(bodyData.radius * SCALE * 1000);
+                }
                 body.data.x = bodyData.orbit.semiMajorAxis;
                 body.data.y = 0;
                 body.data.vx = 0;
@@ -92,13 +97,13 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         }
 
-        // Create Spaceship
-        let earth = celestialBodies.find(body => body.data.name === 'Earth');
-        spaceship = this.add.triangle(earth.data.x * SCALE + earth.data.radius * 1000 * SCALE, earth.data.y * SCALE, 0, 20, 10, 10, 0xFFFFFF);
-        spaceship.data = { mass: 1000, vx: earth.data.vx, vy: earth.data.vy, rotation: -Math.PI / 2 };
-        spaceship.data.x = earth.data.x + earth.data.radius * 1000;
-        spaceship.data.y = earth.data.y;
-        celestialBodies.push(spaceship);
+        // Create Spaceship (temporarily commented out)
+        // let earth = celestialBodies.find(body => body.data.name === 'Earth');
+        // spaceship = this.add.triangle(earth.data.x * SCALE + earth.data.radius * 1000 * SCALE, earth.data.y * SCALE, 0, 20, 10, 10, 0xFFFFFF);
+        // spaceship.data = { mass: 1000, vx: earth.data.vx, vy: earth.data.vy, rotation: -Math.PI / 2 };
+        // spaceship.data.x = earth.data.x + earth.data.radius * 1000;
+        // spaceship.data.y = earth.data.y;
+        // celestialBodies.push(spaceship);
 
         cursors = this.input.keyboard.createCursorKeys();
         keyT = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.T);
@@ -106,8 +111,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // Camera
         this.cameras.main.setZoom(0.1); // Adjusted zoom for spaceship on Earth
-        this.cameras.main.centerOn(spaceship.x, spaceship.y);
-        this.cameras.main.startFollow(spaceship);
+        this.cameras.main.centerOn(0, 0); // Center on the origin for now
+        // this.cameras.main.startFollow(spaceship); // Temporarily removed
 
         this.input.on('wheel', (pointer, gameObjects, deltaX, deltaY, deltaZ) => {
             this.cameras.main.zoom *= 1 - deltaY * 0.001;

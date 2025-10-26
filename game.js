@@ -111,24 +111,22 @@ function create () {
         this.cameras.main.zoom *= 1 - deltaY * 0.001;
     });
 
-    window.onload = () => {
-        document.getElementById('lang-switcher').addEventListener('click', () => {
-            if (currentLanguage === 'en') {
-                setLanguage('ru');
-            } else {
-                setLanguage('en');
-            }
-        });
+    document.getElementById('lang-switcher').addEventListener('click', () => {
+        if (currentLanguage === 'en') {
+            setLanguage('ru');
+        } else {
+            setLanguage('en');
+        }
+    });
 
-        document.getElementById('settings-btn').addEventListener('click', () => {
-            const settingsPanel = document.getElementById('settings-panel');
-            settingsPanel.style.display = settingsPanel.style.display === 'none' ? 'block' : 'none';
-        });
+    document.getElementById('settings-btn').addEventListener('click', () => {
+        const settingsPanel = document.getElementById('settings-panel');
+        settingsPanel.style.display = settingsPanel.style.display === 'none' ? 'block' : 'none';
+    });
 
-        document.getElementById('volume-slider').addEventListener('input', (event) => {
-            game.sound.volume = event.target.value;
-        });
-    };
+    document.getElementById('volume-slider').addEventListener('input', (event) => {
+        game.sound.volume = event.target.value;
+    });
 }
 
 function showInfo(data, object) {

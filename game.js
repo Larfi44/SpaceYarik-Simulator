@@ -120,6 +120,8 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
 
+        console.log("document.body: ", document.body);
+        console.log("settings-btn element: ", document.getElementById('settings-btn'));
         document.getElementById('settings-btn').addEventListener('click', () => {
             const settingsPanel = document.getElementById('settings-panel');
             settingsPanel.style.display = settingsPanel.style.display === 'none' ? 'block' : 'none';

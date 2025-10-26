@@ -94,7 +94,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // Create Spaceship
         let earth = celestialBodies.find(body => body.data.name === 'Earth');
-        spaceship = this.add.triangle(0, 0, 0, 20, 10, 10, 0xFFFFFF);
+        spaceship = this.add.triangle(earth.data.x * SCALE + earth.data.radius * 1000 * SCALE, earth.data.y * SCALE, 0, 20, 10, 10, 0xFFFFFF);
         spaceship.data = { mass: 1000, vx: earth.data.vx, vy: earth.data.vy, rotation: -Math.PI / 2 };
         spaceship.data.x = earth.data.x + earth.data.radius * 1000;
         spaceship.data.y = earth.data.y;
@@ -105,8 +105,8 @@ document.addEventListener('DOMContentLoaded', () => {
         keyY = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.Y);
 
         // Camera
-        this.cameras.main.setZoom(0.00001);
-        this.cameras.main.centerOn(0, 0);
+        this.cameras.main.setZoom(0.1); // Adjusted zoom for spaceship on Earth
+        this.cameras.main.centerOn(spaceship.x, spaceship.y);
         this.cameras.main.startFollow(spaceship);
 
         this.input.on('wheel', (pointer, gameObjects, deltaX, deltaY, deltaZ) => {

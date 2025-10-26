@@ -13,46 +13,43 @@ We may also use other frameworks and libraries as needed.
 
 ## Goal
 
-The main goal is to create a web-based game where players can build rockets and fly them in a 2D physics-based environment.
+The main goal is to create a realistic web-based game where players can build rockets and fly them in a 2D physics-based environment.
 
-## Celestial Bodies
+## Realism
 
-The game will feature the following celestial bodies:
+The game will strive for realism in its physics and celestial body representation. This includes:
 
-*   **The Sun**
-*   **Planets:** Mercury, Venus, Earth, Mars, Jupiter, Saturn, Uranus, Neptune
-*   **Moons:**
-    *   Mars: Phobos, Deimos
-    *   Jupiter: Io, Europa, Ganymede, Callisto, Amathea, Sinope
-    *   Saturn: Titan, Rhea, Lapetus, Dione, Tethys, Enceladus, Mimas
-    *   Uranus: Titania, Miranda, Umbriel, Oberon, Ariel, Puck
-    *   Neptune: Triton, Thalassa, Hippocamp, Nereid, Galatea
-*   **Dwarf Planets:** Pluto, Eris, Haumea, Ceres, Salacia, Sedna, Makemake, Gonggong, Hygiea
+*   **Physics:** The game will use a physics engine to simulate realistic orbital mechanics, including gravity, and rocket propulsion.
+*   **Celestial Bodies:** All celestial bodies will have realistic properties, including mass, radius, and orbital parameters.
 
 ## Gameplay Features
 
+*   **Rocket Spawning:** Players will start by spawning a rocket on Earth.
+*   **Planet Interaction:** Players can click on any planet or moon to view detailed information about it, including its physical properties and a brief description. They can also choose to navigate the camera to the selected body.
 *   **EVA (Extra-Vehicular Activity):** Players can exit their rocket as an astronaut to walk on the surface of planets and moons.
 *   **Surface Operations:**
     *   Place flags to mark locations.
     *   Spawn and delete space vehicles.
 
-## Localization
-
-The game will be available in the following languages:
-
-*   English
-*   Russian
-
-Players will be able to select their preferred language in the game's settings.
-
 ## Controls
 
 The game will be playable on both desktop and mobile devices.
 
-*   **Desktop:** Keyboard controls will be used for gameplay.
+*   **Desktop:**
+    *   Keyboard controls will be used for gameplay.
+    *   Mouse wheel can be used to zoom in and out.
+    *   Keyboard keys will be used to control the game speed (e.g., x0, x1, x2, x5, x10).
 *   **Mobile:** On-screen buttons will be provided for touch-based controls.
 
 The game will automatically detect the user's device to provide the appropriate control scheme.
+
+## Settings
+
+A settings menu will be available in the corner of the screen, allowing players to:
+
+*   **Change Language:** Switch between English and Russian.
+*   **Adjust Volume:** Control the game's audio volume.
+
 
 ## Development Process
 

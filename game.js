@@ -129,6 +129,26 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('volume-slider').addEventListener('input', (event) => {
             game.sound.volume = event.target.value;
         });
+
+        document.getElementById('zoom-in-btn').addEventListener('click', () => {
+            this.cameras.main.zoom *= 1.2;
+        });
+
+        document.getElementById('zoom-out-btn').addEventListener('click', () => {
+            this.cameras.main.zoom /= 1.2;
+        });
+
+        document.getElementById('speed-x1-btn').addEventListener('click', () => {
+            timeScale = 3600 * 1;
+        });
+
+        document.getElementById('speed-x2-btn').addEventListener('click', () => {
+            timeScale = 3600 * 2;
+        });
+
+        document.getElementById('speed-x5-btn').addEventListener('click', () => {
+            timeScale = 3600 * 5;
+        });
     }
 
     function showInfo(data, object) {

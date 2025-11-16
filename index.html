@@ -1,864 +1,930 @@
 <!DOCTYPE html>
 <html lang="en">
   <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Solar System + Astronaut (Pause, Engine 0-100%, Land & Walk)</title>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>SpaceYarik Simulator</title>
     <style>
+      :root {
+        --bg: #000;
+        --panel: rgba(8, 10, 18, 0.86);
+        --muted: #c8d7e6;
+      }
+      html,
       body {
+        height: 100%;
         margin: 0;
+        background: var(--bg);
+        color: var(--muted);
+        font-family: Inter, system-ui, Segoe UI, Arial;
+      }
+      #container {
+        position: relative;
+        height: 100vh;
         overflow: hidden;
-        background: #000;
-        color: #fff;
-        font-family: Arial, sans-serif;
       }
       canvas {
         display: block;
-      }
-      #ui {
-        position: absolute;
-        top: 10px;
-        left: 10px;
-        background: rgba(0, 0, 0, 0.85);
-        padding: 15px;
-        border-radius: 10px;
-        min-width: 260px;
-        border: 1px solid #555;
-        box-shadow: 0 0 25px rgba(255, 255, 255, 0.15);
-        z-index: 100;
-      }
-      #ui h3 {
-        margin: 0 0 12px 0;
-        font-size: 17px;
-        color: #00ffcc;
-      }
-      #time-controls {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        margin: 10px 0;
-        flex-wrap: wrap;
-      }
-      #time-controls button {
-        background: #1a5fb4;
-        color: white;
-        border: none;
-        padding: 6px 10px;
-        border-radius: 4px;
-        cursor: pointer;
-        font-size: 13px;
-      }
-      #time-controls button:hover {
-        background: #2563eb;
-      }
-      #time-controls button.active {
-        background: #16a34a;
-        font-weight: bold;
-      }
-      #time-scale-value {
-        min-width: 70px;
-        text-align: center;
-        font-weight: bold;
-        color: #00ff88;
-      }
-      #engine-control {
-        margin: 15px 0;
-      }
-      #engine-control label {
-        display: block;
-        margin-bottom: 5px;
-        font-size: 13px;
-      }
-      #engine-slider {
         width: 100%;
-        height: 6px;
-        border-radius: 3px;
-        background: #333;
-        outline: none;
-        -webkit-appearance: none;
+        height: 100%;
       }
-      #engine-slider::-webkit-slider-thumb {
-        -webkit-appearance: none;
-        width: 16px;
-        height: 16px;
-        border-radius: 50%;
-        background: #00ff88;
-        cursor: pointer;
-      }
-      #engine-value {
-        font-weight: bold;
-        color: #00ff88;
-        margin-top: 5px;
-      }
-      #rocket-stats {
-        font-size: 13px;
-        margin: 10px 0;
-      }
-      #rocket-stats span {
-        display: inline-block;
-        width: 85px;
-      }
-      .btn-group {
-        display: flex;
-        gap: 6px;
-        margin-top: 8px;
-      }
-      .btn {
-        background: #dc2626;
-        color: white;
-        border: none;
-        padding: 6px 12px;
-        border-radius: 4px;
-        cursor: pointer;
-        font-size: 12px;
-        flex: 1;
-      }
-      .btn:hover {
-        background: #ef4444;
-      }
-      .btn.green {
-        background: #16a34a;
-      }
-      .btn.green:hover {
-        background: #22c55e;
-      }
-      #controls {
-        position: absolute;
-        top: 10px;
-        right: 10px;
-        background: rgba(0, 0, 0, 0.85);
-        padding: 12px;
-        border-radius: 8px;
-        font-size: 12px;
-        border: 1px solid #555;
-        max-width: 220px;
-      }
-      #controls span {
-        color: #00ff88;
-        font-weight: bold;
-      }
-      #info-panel {
-        position: absolute;
-        bottom: 20px;
-        left: 50%;
-        transform: translateX(-50%);
-        background: rgba(0, 0, 0, 0.95);
-        padding: 20px;
-        border-radius: 12px;
-        max-width: 420px;
-        text-align: center;
-        display: none;
-        border: 2px solid #666;
-        box-shadow: 0 0 30px rgba(255, 255, 255, 0.2);
-        z-index: 100;
-      }
-      #info-panel h3 {
-        margin: 0 0 10px 0;
-        color: #00ffcc;
-      }
-      #info-panel p {
-        margin: 5px 0;
-        font-size: 14px;
-      }
-      #close-info {
-        margin-top: 15px;
-        background: #dc2626;
-        color: white;
-        border: none;
-        padding: 8px 16px;
+      button,
+      select,
+      input {
+        background: #071018;
+        color: var(--muted);
+        border: 1px solid #111;
+        padding: 6px 8px;
         border-radius: 6px;
         cursor: pointer;
       }
-      #close-info:hover {
-        background: #ef4444;
-      }
-      #astronaut-ui {
+      #settingsToggle {
         position: absolute;
-        bottom: 20px;
-        left: 20px;
-        background: rgba(0, 0, 0, 0.9);
-        padding: 12px;
+        left: 12px;
+        top: 12px;
+        background: var(--panel);
+        padding: 8px;
         border-radius: 8px;
-        font-size: 14px;
-        display: none;
-        border: 1px solid #555;
-        z-index: 100;
       }
-      #astronaut-ui strong {
-        color: #00ff88;
-      }
-      #pause-overlay {
+      #topbar {
         position: absolute;
-        top: 0;
-        left: 0;
-        width: 100%;
-        height: 100%;
-        background: rgba(0, 0, 0, 0.8);
+        right: 12px;
+        top: 12px;
+        background: var(--panel);
+        padding: 8px;
+        border-radius: 8px;
         display: flex;
         flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        font-size: 48px;
-        color: #00ff88;
-        z-index: 200;
+        gap: 6px;
+        align-items: flex-end;
+      }
+      #settingsPanel {
+        position: absolute;
+        left: 12px;
+        top: 56px;
+        background: var(--panel);
+        padding: 12px;
+        border-radius: 10px;
+        width: 320px;
+        display: none;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+      }
+      #infoBox {
+        position: absolute;
+        left: 12px;
+        bottom: 12px;
+        background: var(--panel);
+        padding: 12px;
+        border-radius: 10px;
+        max-width: 360px;
         display: none;
       }
-      #pause-overlay div {
-        margin: 10px 0;
-        font-size: 24px;
+      label {
+        display: block;
+        font-size: 13px;
+        margin-top: 8px;
+        color: var(--muted);
+      }
+      .small {
+        font-size: 12px;
+        color: #9fb0c4;
+      }
+      .kbd {
+        background: #081018;
+        color: #9fdfff;
+        padding: 4px 6px;
+        border-radius: 5px;
+        font-weight: 700;
       }
     </style>
   </head>
   <body>
-    <canvas id="canvas"></canvas>
+    <div id="container">
+      <canvas id="canvas"></canvas>
 
-    <!-- Pause Overlay -->
-    <div id="pause-overlay">
-      <div>PAUSED</div>
-      <div style="font-size: 18px">Press SPACE to resume</div>
-    </div>
+      <button id="settingsToggle">⚙ Settings</button>
 
-    <!-- Main UI -->
-    <div id="ui">
-      <h3>Solar System + Astronaut</h3>
+      <div id="topbar" aria-hidden="false">
+        <div>Speed: <span id="speedVal">1</span></div>
+        <div style="display: flex; gap: 6px">
+          <button id="speedDown">−</button>
+          <button id="speedUp">+</button>
+        </div>
 
-      <div><strong>Time Scale:</strong></div>
-      <div id="time-controls">
-        <button onclick="changeTimeScale(-1)">◀</button>
-        <button onclick="setTimeScale(0.1)">0.1×</button>
-        <button onclick="setTimeScale(1)">1×</button>
-        <button onclick="setTimeScale(10)">10×</button>
-        <button onclick="setTimeScale(100)">100×</button>
-        <button onclick="setTimeScale(1000)">1k×</button>
-        <button onclick="setTimeScale(10000)">10k×</button>
-        <button onclick="changeTimeScale(1)">▶</button>
-      </div>
-      <div id="time-scale-value">1×</div>
+        <div style="margin-top: 6px">Zoom: <span id="zoomVal">0.20</span></div>
+        <div style="display: flex; gap: 6px">
+          <button id="zoomOut">−</button>
+          <button id="zoomIn">+</button>
+        </div>
 
-      <div id="engine-control">
-        <label for="engine-slider"><strong>Engine Power:</strong></label>
-        <input type="range" id="engine-slider" min="0" max="100" value="0" />
-        <div id="engine-value">0%</div>
+        <div class="small" style="margin-top: 8px">
+          Move: drag / WASD • Speed: ↑↓ • Pause: <span class="kbd">Space</span>
+        </div>
       </div>
 
-      <div id="rocket-stats">
-        <div><span>Vel:</span> <span id="vel">0</span> km/s</div>
-        <div><span>Alt:</span> <span id="alt">0</span> km</div>
-        <div><span>Fuel:</span> <span id="fuel">∞</span></div>
+      <div id="settingsPanel" role="dialog" aria-hidden="true">
+        <h3 style="margin: 0 0 6px 0; color: #fff">Settings</h3>
+        <label>Realism preset</label>
+        <select id="realismSelect">
+          <option value="3">More realistic</option>
+          <option value="0.5" selected>Less realistic</option>
+        </select>
+        <div id="realismDesc" class="small">
+          Less realistic → more convenient view (closer orbits, larger planets)
+        </div>
+
+        <label>Volume (placeholder)</label>
+        <input
+          id="volume"
+          type="range"
+          min="0"
+          max="1"
+          step="0.01"
+          value="0.5"
+        />
+
+        <div style="margin-top: 10px; display: flex; gap: 8px">
+          <button id="closeSettings">Close</button>
+          <button id="resetView">Reset View</button>
+        </div>
       </div>
-      <div class="btn-group">
-        <button class="btn" onclick="resetRocket()">Reset</button>
-        <button class="btn" onclick="centerOnRocket()">Center</button>
-        <button class="btn green" onclick="exitRocket()">Exit</button>
-      </div>
-    </div>
 
-    <!-- Astronaut UI (on surface) -->
-    <div id="astronaut-ui">
-      <div><strong>Astronaut Mode</strong></div>
-      <div>Gravity: <span id="gravity">0</span> m/s²</div>
-      <div>Press <strong>SPACE</strong> to jump</div>
-      <div>Press <strong>E</strong> to enter rocket</div>
-    </div>
-
-    <!-- Controls -->
-    <div id="controls">
-      <strong>Controls:</strong><br />
-      <span>W / ↑</span> Thrust (in rocket)<br />
-      <span>A/D</span> Rotate / Move<br />
-      <span>SPACE</span> Brake / Jump / Pause<br />
-      <span>E</span> Enter Rocket<br />
-      <span>Mouse Wheel</span> Zoom<br />
-      <span>Drag</span> Pan<br />
-      <span>R</span> Center Rocket<br />
-      <span>Click</span> Object Info
-    </div>
-
-    <!-- Info Panel -->
-    <div id="info-panel">
-      <h3 id="info-name">Object</h3>
-      <p id="info-mass">Mass: -</p>
-      <p id="info-radius">Radius: -</p>
-      <p id="info-distance">Distance from Sun: -</p>
-      <p id="info-velocity">Velocity: -</p>
-      <button id="close-info" onclick="closeInfo()">Close</button>
+      <div id="infoBox" aria-live="polite"></div>
     </div>
 
     <script>
-      // ======= Setup Canvas =======
+      /* Full single-file solar system with settings, fixed go-to, galaxies at zoom-out */
       const canvas = document.getElementById("canvas");
       const ctx = canvas.getContext("2d");
-      function resize() {
-        canvas.width = window.innerWidth;
-        canvas.height = window.innerHeight;
-      }
-      window.addEventListener("resize", resize);
-      resize();
+      let W = (canvas.width = innerWidth);
+      let H = (canvas.height = innerHeight);
 
-      // ======= Constants =======
-      const G = 6.6743e-11;
-      let timeScale = 1;
-      const TIME_PRESETS = [0.1, 1, 10, 100, 1000, 10000];
-      let currentPresetIndex = 1;
-      let isPaused = false;
+      // UI
+      const settingsToggle = document.getElementById("settingsToggle");
+      const settingsPanel = document.getElementById("settingsPanel");
+      const closeSettings = document.getElementById("closeSettings");
+      const realismSelect = document.getElementById("realismSelect");
+      const realismDesc = document.getElementById("realismDesc");
+      const resetView = document.getElementById("resetView");
+      const speedValEl = document.getElementById("speedVal");
+      const zoomValEl = document.getElementById("zoomVal");
+      const speedUp = document.getElementById("speedUp");
+      const speedDown = document.getElementById("speedDown");
+      const zoomIn = document.getElementById("zoomIn");
+      const zoomOut = document.getElementById("zoomOut");
+      const infoBox = document.getElementById("infoBox");
 
-      // Thrust power: 0 to 100%
-      const MAX_THRUST = 2e8; // Much stronger than before
-      let enginePower = 0;
+      // Base constants & bodies
+      const SUN_RADIUS_KM = 696340;
+      const baseDistanceScale = 1; // multiplier converting million km -> world units (before zoom)
+      const baseSizeScale = 1; // multiplier converting km -> pixels (before zoom)
 
-      // ======= Game State =======
-      let inRocket = true;
-      let onSurface = false;
-      let landedBody = null;
+      let realism = parseFloat(realismSelect.value); // 0.25..1
+      let distanceScale = baseDistanceScale * realism;
+      let sizeScale = baseSizeScale * realism;
 
-      // ======= Rocket =======
-      const rocket = {
-        x: 0,
-        y: 0,
-        vx: 0,
-        vy: 0,
-        angle: 0,
-        thrust: 0,
-        fuel: Infinity,
-        mass: 5e5,
-        size: 25,
-        trail: [],
-      };
+      // camera / world transform
+      let zoom = 0.2; // full-screen zoom factor (multiplicative to world units)
+      let offsetX = 0; // screen-space pre-scale offset (in px)
+      let offsetY = 0;
+      let isDragging = false;
+      let lastMouse = { x: 0, y: 0 };
 
-      // ======= Astronaut =======
-      const astronaut = {
-        x: 0,
-        y: 0,
-        vx: 0,
-        vy: 0,
-        onGround: false,
-        size: 12,
-      };
+      // time & speed
+      let lastTS = performance.now();
+      let speed = 1; // 1 = realtime
+      let paused = false;
 
-      function initRocket() {
-        const earth = bodies.find((b) => b.name === "Earth");
-        if (!earth) return;
-        const altitude = 500000;
-        rocket.x = earth.x + earth.radius + altitude;
-        rocket.y = earth.y;
-        rocket.vx = earth.vx + 7.8e3;
-        rocket.vy = earth.vy;
-        rocket.angle = -Math.PI / 2;
-        rocket.trail = [];
-        inRocket = true;
-        onSurface = false;
-        landedBody = null;
-        astronaut.vy = 0;
-      }
-
-      // ======= Body Class =======
-      class Body {
-        constructor(name, mass, x, y, vx, vy, radius, color) {
-          this.name = name;
-          this.mass = mass;
-          this.x = x;
-          this.y = y;
-          this.vx = vx;
-          this.vy = vy;
-          this.radius = radius;
-          this.color = color;
-          this.trail = [];
-        }
-        updateAcceleration(bodies) {
-          let ax = 0,
-            ay = 0;
-          for (const other of bodies) {
-            if (other === this) continue;
-            const dx = other.x - this.x;
-            const dy = other.y - this.y;
-            const dist2 = dx * dx + dy * dy;
-            if (dist2 < 1e10) continue;
-            const force = (G * other.mass) / dist2;
-            const dist = Math.sqrt(dist2);
-            ax += (force * dx) / dist;
-            ay += (force * dy) / dist;
-          }
-          return { ax, ay };
-        }
-        step(bodies, dt) {
-          const { ax, ay } = this.updateAcceleration(bodies);
-          this.vx += ax * dt;
-          this.vy += ay * dt;
-          this.x += this.vx * dt;
-          this.y += this.vy * dt;
-          this.trail.push({ x: this.x, y: this.y });
-          if (this.trail.length > 300) this.trail.shift();
-        }
-        draw(ctx, cam) {
-          if (this.trail.length > 1) {
-            ctx.beginPath();
-            for (let i = 0; i < this.trail.length; i++) {
-              const p = this.trail[i];
-              const sx = cam.worldToScreenX(p.x);
-              const sy = cam.worldToScreenY(p.y);
-              if (i === 0) ctx.moveTo(sx, sy);
-              else ctx.lineTo(sx, sy);
-            }
-            ctx.strokeStyle = this.color + "40";
-            ctx.lineWidth = 1.5;
-            ctx.stroke();
-          }
-          const sx = cam.worldToScreenX(this.x);
-          const sy = cam.worldToScreenY(this.y);
-          const sr = Math.max(3, this.radius * cam.scale);
-          ctx.beginPath();
-          ctx.arc(sx, sy, sr, 0, Math.PI * 2);
-          ctx.fillStyle = this.color;
-          ctx.fill();
-          if (sr > 15) {
-            ctx.fillStyle = "white";
-            ctx.font = `${Math.max(10, sr / 4)}px Arial`;
-            ctx.textAlign = "center";
-            ctx.fillText(this.name, sx, sy - sr - 5);
-          }
-        }
-      }
-
-      // ======= Camera =======
-      const camera = {
-        x: 0,
-        y: 0,
-        scale: 1e-9,
-        targetScale: 1e-9,
-        zoomSpeed: 1.15,
-        worldToScreenX(x) {
-          return (x - this.x) * this.scale + canvas.width / 2;
-        },
-        worldToScreenY(y) {
-          return (y - this.y) * this.scale + canvas.height / 2;
-        },
-        screenToWorldX(sx) {
-          return (sx - canvas.width / 2) / this.scale + this.x;
-        },
-        screenToWorldY(sy) {
-          return (sy - canvas.height / 2) / this.scale + this.y;
-        },
-      };
-
-      // ======= Input =======
+      // keyboard
       const keys = {};
+
+      // stars and galaxies
+      const stars = [];
+      for (let i = 0; i < 3500; i++) {
+        stars.push({
+          x: (Math.random() - 0.5) * 40000,
+          y: (Math.random() - 0.5) * 40000,
+          r: Math.random() * 1.5,
+        });
+      }
+      // galaxy blobs for zoomed out view
+      const galaxies = [];
+      for (let i = 0; i < 80; i++) {
+        galaxies.push({
+          x: (Math.random() - 0.5) * 120000,
+          y: (Math.random() - 0.5) * 120000,
+          size: Math.random() * 1800 + 400,
+          brightness: 0.05 + Math.random() * 0.3,
+          angle: Math.random() * Math.PI * 2,
+        });
+      }
+
+      // bodies (distance in million km, period in days, radius in km)
+      const bodies = [
+        {
+          id: "sun",
+          name: "Sun",
+          radius_km: SUN_RADIUS_KM,
+          distance_mkm: 0,
+          period_days: 0,
+          color: "#ffe27a",
+          type: "star",
+        },
+
+        {
+          id: "mercury",
+          name: "Mercury",
+          radius_km: 2439.7,
+          distance_mkm: 57.91,
+          period_days: 88.0,
+          color: "#9e9b98",
+          type: "rocky",
+          moons: [],
+        },
+        {
+          id: "venus",
+          name: "Venus",
+          radius_km: 6051.8,
+          distance_mkm: 108.2,
+          period_days: 224.7,
+          color: "#e6c28b",
+          type: "rocky",
+          moons: [],
+        },
+        {
+          id: "earth",
+          name: "Earth",
+          radius_km: 6371,
+          distance_mkm: 149.6,
+          period_days: 365.256,
+          color: "#2a76ff",
+          type: "rocky",
+          moons: [
+            {
+              id: "moon",
+              name: "Moon",
+              radius_km: 1737.4,
+              distance_mkm: 0.384,
+              period_days: 27.322,
+              color: "#bfbfbf",
+            },
+          ],
+        },
+        {
+          id: "mars",
+          name: "Mars",
+          radius_km: 3389.5,
+          distance_mkm: 227.9,
+          period_days: 686.98,
+          color: "#cc5533",
+          type: "rocky",
+          moons: [
+            {
+              id: "phobos",
+              name: "Phobos",
+              radius_km: 11.267,
+              distance_mkm: 0.009,
+              period_days: 0.319,
+              color: "#ddd",
+            },
+            {
+              id: "deimos",
+              name: "Deimos",
+              radius_km: 6.2,
+              distance_mkm: 0.023,
+              period_days: 1.263,
+              color: "#ccc",
+            },
+          ],
+        },
+
+        {
+          id: "ceres",
+          name: "Ceres",
+          radius_km: 473,
+          distance_mkm: 414,
+          period_days: 1680,
+          color: "#bdb6aa",
+          type: "dwarf",
+          moons: [],
+        },
+
+        {
+          id: "jupiter",
+          name: "Jupiter",
+          radius_km: 69911,
+          distance_mkm: 778.5,
+          period_days: 4331,
+          color: "#d9b27c",
+          type: "gas",
+          moons: [
+            {
+              id: "io",
+              name: "Io",
+              radius_km: 1821.6,
+              distance_mkm: 0.4217,
+              period_days: 1.769,
+              color: "#ffcc66",
+            },
+            {
+              id: "europa",
+              name: "Europa",
+              radius_km: 1560.8,
+              distance_mkm: 0.6709,
+              period_days: 3.551,
+              color: "#cfe3ff",
+            },
+            {
+              id: "ganymede",
+              name: "Ganymede",
+              radius_km: 2634.1,
+              distance_mkm: 1.0704,
+              period_days: 7.154,
+              color: "#a9a9a9",
+            },
+            {
+              id: "callisto",
+              name: "Callisto",
+              radius_km: 2410.3,
+              distance_mkm: 1.8827,
+              period_days: 16.689,
+              color: "#d0cfcf",
+            },
+          ],
+        },
+
+        {
+          id: "saturn",
+          name: "Saturn",
+          radius_km: 58232,
+          distance_mkm: 1434,
+          period_days: 10747,
+          color: "#f2e6b2",
+          type: "gas",
+          moons: [
+            {
+              id: "titan",
+              name: "Titan",
+              radius_km: 2574.7,
+              distance_mkm: 1.222,
+              period_days: 15.945,
+              color: "#f2c98f",
+            },
+            {
+              id: "enceladus",
+              name: "Enceladus",
+              radius_km: 252.1,
+              distance_mkm: 0.238,
+              period_days: 1.37,
+              color: "#eef2f8",
+            },
+          ],
+        },
+
+        {
+          id: "uranus",
+          name: "Uranus",
+          radius_km: 25362,
+          distance_mkm: 2871,
+          period_days: 30589,
+          color: "#9ad6f2",
+          type: "gas",
+          moons: [
+            {
+              id: "titania",
+              name: "Titania",
+              radius_km: 788.9,
+              distance_mkm: 0.436,
+              period_days: 8.706,
+              color: "#cfe7f2",
+            },
+            {
+              id: "oberon",
+              name: "Oberon",
+              radius_km: 761.4,
+              distance_mkm: 0.5835,
+              period_days: 13.46,
+              color: "#a7c1c9",
+            },
+          ],
+        },
+
+        {
+          id: "neptune",
+          name: "Neptune",
+          radius_km: 24622,
+          distance_mkm: 4495,
+          period_days: 59800,
+          color: "#2b6fda",
+          type: "gas",
+          moons: [
+            {
+              id: "triton",
+              name: "Triton",
+              radius_km: 1353.4,
+              distance_mkm: 0.3548,
+              period_days: -5.877,
+              color: "#e6eefc",
+            },
+          ],
+        },
+
+        {
+          id: "pluto",
+          name: "Pluto",
+          radius_km: 1188.3,
+          distance_mkm: 5906,
+          period_days: 90560,
+          color: "#a77b6a",
+          type: "dwarf",
+          moons: [],
+        },
+        {
+          id: "haumea",
+          name: "Haumea",
+          radius_km: 816,
+          distance_mkm: 6471,
+          period_days: 103000,
+          color: "#a2a2c9",
+          type: "dwarf",
+          moons: [],
+        },
+        {
+          id: "makemake",
+          name: "Makemake",
+          radius_km: 715,
+          distance_mkm: 6870,
+          period_days: 112000,
+          color: "#d9a07a",
+          type: "dwarf",
+          moons: [],
+        },
+        {
+          id: "eris",
+          name: "Eris",
+          radius_km: 1163,
+          distance_mkm: 10100,
+          period_days: 203000,
+          color: "#e6e6f0",
+          type: "dwarf",
+          moons: [],
+        },
+      ];
+
+      // initialize angles and compute angular speeds (radians/sec)
+      for (const b of bodies) {
+        b.angle = Math.random() * Math.PI * 2;
+        b.angularSpeed =
+          b.period_days && b.period_days !== 0
+            ? (2 * Math.PI) / (b.period_days * 86400)
+            : 0;
+        if (Array.isArray(b.moons)) {
+          for (const m of b.moons) {
+            m.angle = Math.random() * Math.PI * 2;
+            m.angularSpeed =
+              m.period_days && m.period_days !== 0
+                ? (2 * Math.PI) / (m.period_days * 86400)
+                : 0;
+          }
+        }
+      }
+
+      // compute scales and ensure Sun doesn't swallow inner orbits
+      function computeScales() {
+        distanceScale = baseDistanceScale * realism;
+        // candidate size
+        let candidateSize = baseSizeScale * realism;
+
+        // find smallest orbital display distance (world units)
+        const innerDistances = bodies
+          .filter((b) => b.distance_mkm > 0)
+          .map((b) => b.distance_mkm * distanceScale);
+        const minOrbit = innerDistances.length
+          ? Math.min(...innerDistances)
+          : 1;
+
+        // ensure sun display radius < 30% of smallest inner orbit
+        const maxSunDisplay = (minOrbit * 0.3) / SUN_RADIUS_KM; // size scale (km->px) upper bound
+        if (candidateSize * SUN_RADIUS_KM > minOrbit * 0.3) {
+          candidateSize = Math.min(candidateSize, maxSunDisplay);
+        }
+        candidateSize = Math.max(candidateSize, 0.00002); // don't let it go to zero
+        sizeScale = candidateSize;
+      }
+      computeScales();
+
+      // helpers: world <-> screen
+      function worldToScreen(wx, wy) {
+        return {
+          x: W / 2 + offsetX + wx * zoom,
+          y: H / 2 + offsetY + wy * zoom,
+        };
+      }
+      function screenToWorld(sx, sy) {
+        return {
+          x: (sx - W / 2 - offsetX) / zoom,
+          y: (sy - H / 2 - offsetY) / zoom,
+        };
+      }
+
+      // interaction: drag
+      canvas.addEventListener("mousedown", (e) => {
+        isDragging = true;
+        lastMouse.x = e.clientX;
+        lastMouse.y = e.clientY;
+      });
+      window.addEventListener("mousemove", (e) => {
+        if (isDragging) {
+          offsetX += e.clientX - lastMouse.x;
+          offsetY += e.clientY - lastMouse.y;
+          lastMouse.x = e.clientX;
+          lastMouse.y = e.clientY;
+        }
+      });
+      window.addEventListener("mouseup", () => (isDragging = false));
+
+      // wheel zoom: if selected object exists -> focal = that object, else cursor focal
+      let selectedObject = null;
+      canvas.addEventListener("wheel", (e) => {
+        e.preventDefault();
+        const wheel = -e.deltaY * 0.0014;
+        // choose focal
+        let focalWorld = null;
+        if (selectedObject && selectedObject._x !== undefined) {
+          focalWorld = { x: selectedObject._x, y: selectedObject._y };
+        } else {
+          focalWorld = screenToWorld(e.clientX, e.clientY);
+        }
+        const prevZoom = zoom;
+        zoom = Math.max(0.01, Math.min(zoom * (1 + wheel), 8));
+        // keep focal at same screen position
+        offsetX -= focalWorld.x * (zoom - prevZoom);
+        offsetY -= focalWorld.y * (zoom - prevZoom);
+        updateUI();
+      });
+
+      // keyboard
       window.addEventListener("keydown", (e) => {
         const k = e.key.toLowerCase();
         keys[k] = true;
-        if (k === " ") {
-          e.preventDefault();
-          if (inRocket) {
-            isPaused = !isPaused;
-            document.getElementById("pause-overlay").style.display = isPaused
-              ? "flex"
-              : "none";
-          } else if (onSurface) {
-            if (astronaut.onGround) astronaut.vy = -Math.sqrt(2 * 9.8 * 3); // jump
-          }
+        if (e.key === "ArrowUp") {
+          speed *= 2;
+          updateUI();
         }
-        if (k === "e" && !inRocket && onSurface) enterRocket();
-        if (k === "r") centerOnRocket();
+        if (e.key === "ArrowDown") {
+          speed = Math.max(0.125, speed / 2);
+          updateUI();
+        }
+        if (e.code === "Space") {
+          paused = !paused;
+          e.preventDefault();
+        }
       });
       window.addEventListener(
         "keyup",
         (e) => (keys[e.key.toLowerCase()] = false)
       );
 
-      // Engine slider
-      const engineSlider = document.getElementById("engine-slider");
-      const engineValue = document.getElementById("engine-value");
-      engineSlider.addEventListener("input", () => {
-        enginePower = engineSlider.value;
-        engineValue.textContent = enginePower + "%";
+      // UI controls
+      speedUp.addEventListener("click", () => {
+        speed *= 2;
+        updateUI();
+      });
+      speedDown.addEventListener("click", () => {
+        speed = Math.max(0.125, speed / 2);
+        updateUI();
+      });
+      zoomIn.addEventListener("click", () => {
+        zoom = Math.min(8, zoom * 1.2);
+        updateUI();
+      });
+      zoomOut.addEventListener("click", () => {
+        zoom = Math.max(0.01, zoom / 1.2);
+        updateUI();
       });
 
-      // Mouse
-      let dragging = false,
-        dragStart = null;
-      canvas.addEventListener("wheel", (e) => {
-        e.preventDefault();
-        const factor = e.deltaY < 0 ? camera.zoomSpeed : 1 / camera.zoomSpeed;
-        camera.targetScale *= factor;
+      settingsToggle.addEventListener("click", () => {
+        settingsPanel.style.display =
+          settingsPanel.style.display === "none" ? "block" : "none";
       });
-      canvas.addEventListener("mousedown", (e) => {
-        if (e.button === 0) {
-          const wx = camera.screenToWorldX(e.clientX);
-          const wy = camera.screenToWorldY(e.clientY);
-          let closest = null,
-            minDist = Infinity;
-          for (const body of bodies) {
-            const d = Math.hypot(body.x - wx, body.y - wy);
-            if (d < body.radius * 3 && d < minDist) {
-              minDist = d;
-              closest = body;
+      closeSettings.addEventListener("click", () => {
+        settingsPanel.style.display = "none";
+      });
+      resetView.addEventListener("click", () => {
+        zoom = 0.2;
+        offsetX = 0;
+        offsetY = 0;
+        speed = 1;
+        paused = false;
+        selectedObject = null;
+        infoBox.style.display = "none";
+        updateUI();
+      });
+      realismSelect.addEventListener("change", () => {
+        realism = parseFloat(realismSelect.value);
+        realismDesc.textContent =
+          realism === 1
+            ? "Absolutely realistic"
+            : realism === 0.75
+            ? "Close to realistic"
+            : realism === 0.5
+            ? "Medium"
+            : "Far from realistic (convenient)";
+        computeScales();
+      });
+
+      // clicking / double-click => select or zoom
+      let lastClick = 0;
+      canvas.addEventListener("click", (e) => {
+        const world = screenToWorld(e.clientX, e.clientY);
+        let hit = null;
+
+        // check planets & moons
+        function checkList(list, parentX = 0, parentY = 0) {
+          for (const obj of list) {
+            const wx =
+              parentX + Math.cos(obj.angle) * obj.distance_mkm * distanceScale;
+            const wy =
+              parentY + Math.sin(obj.angle) * obj.distance_mkm * distanceScale;
+            const displayR = Math.max(1.2, obj.radius_km * sizeScale);
+            if (Math.hypot(world.x - wx, world.y - wy) <= displayR * 1.2) {
+              hit = { obj, wx, wy };
+              return true;
+            }
+            if (Array.isArray(obj.moons) && obj.moons.length) {
+              if (checkList(obj.moons, wx, wy)) return true;
             }
           }
-          if (closest) {
-            showInfo(closest);
-            return;
-          }
+          return false;
         }
-        dragging = true;
-        dragStart = {
-          x: e.clientX,
-          y: e.clientY,
-          camx: camera.x,
-          camy: camera.y,
-        };
-      });
-      canvas.addEventListener("mousemove", (e) => {
-        if (!dragging) return;
-        const dx = (e.clientX - dragStart.x) / camera.scale;
-        const dy = (e.clientY - dragStart.y) / camera.scale;
-        camera.x = dragStart.camx - dx;
-        camera.y = dragStart.camy - dy;
-      });
-      canvas.addEventListener("mouseup", () => (dragging = false));
-      canvas.addEventListener("mouseleave", () => (dragging = false));
+        checkList(bodies.filter((b) => b.id !== "sun"));
 
-      // ======= Bodies =======
-      const bodies = [];
-      bodies.push(new Body("Sun", 1.989e30, 0, 0, 0, 0, 6.957e8, "#FDB813"));
-      function addPlanet(n, m, d, s, r, c) {
-        bodies.push(new Body(n, m, d, 0, 0, s, r, c));
-      }
-      addPlanet("Mercury", 3.3e23, 5.79e10, 4.79e4, 2.44e6, "#8C7853");
-      addPlanet("Venus", 4.87e24, 1.082e11, 3.5e4, 6.05e6, "#FFC649");
-      addPlanet("Earth", 5.97e24, 1.496e11, 2.98e4, 6.37e6, "#6B93D6");
-      addPlanet("Mars", 6.42e23, 2.279e11, 2.41e4, 3.39e6, "#CD5C5C");
-      addPlanet("Jupiter", 1.9e27, 7.785e11, 1.31e4, 6.99e7, "#D8A567");
-      addPlanet("Saturn", 5.68e26, 1.433e12, 9.7e3, 5.82e7, "#FAD5A5");
-      addPlanet("Uranus", 8.68e25, 2.877e12, 6.8e3, 2.54e7, "#4FD0E7");
-      addPlanet("Neptune", 1.02e26, 4.503e12, 5.4e3, 2.46e7, "#4B70DD");
-      const earth = bodies.find((b) => b.name === "Earth");
-      if (earth) {
-        bodies.push(
-          new Body(
-            "Moon",
-            7.35e22,
-            earth.x + 3.84e8,
-            earth.y,
-            0,
-            earth.vy + 1.022e3,
-            1.737e6,
-            "#C0C0C0"
-          )
-        );
-      }
-
-      // ======= Physics =======
-      function updateRocket(dt) {
-        if (!inRocket || isPaused) return;
-
-        const thrust = (enginePower / 100) * MAX_THRUST;
-        if (thrust > 0 && (keys["w"] || keys["arrowup"])) {
-          rocket.thrust = thrust;
+        if (hit) {
+          showInfo(hit.obj, hit.wx, hit.wy);
         } else {
-          rocket.thrust = 0;
-        }
-        if (keys["a"] || keys["arrowleft"]) rocket.angle -= 0.05;
-        if (keys["d"] || keys["arrowright"]) rocket.angle += 0.05;
-
-        if (rocket.thrust > 0) {
-          const ax = (Math.cos(rocket.angle) * rocket.thrust) / rocket.mass;
-          const ay = (Math.sin(rocket.angle) * rocket.thrust) / rocket.mass;
-          rocket.vx += ax * dt;
-          rocket.vy += ay * dt;
-          rocket.trail.push({ x: rocket.x, y: rocket.y });
-          if (rocket.trail.length > 200) rocket.trail.shift();
+          infoBox.style.display = "none";
+          selectedObject = null;
         }
 
-        // Gravity + Landing
-        let ax = 0,
-          ay = 0;
-        let landed = null;
-        for (const body of bodies) {
-          const dx = body.x - rocket.x;
-          const dy = body.y - rocket.y;
-          const dist2 = dx * dx + dy * dy;
-          const dist = Math.sqrt(dist2);
-          if (dist < body.radius + 15000) {
-            if (Math.abs(rocket.vx * dx + rocket.vy * dy) / dist < 500) {
-              // gentle landing
-              landed = body;
-              rocket.x = body.x + (dx / dist) * (body.radius + 10000);
-              rocket.y = body.y + (dy / dist) * (body.radius + 10000);
-              rocket.vx = body.vx;
-              rocket.vy = body.vy;
-              onSurface = true;
-              landedBody = body;
-              break;
-            } else {
-              alert(`CRASHED into ${body.name}!`);
-              initRocket();
-              centerOnRocket();
-              return;
+        // double-click to zoom
+        const now = performance.now();
+        if (now - lastClick < 350 && hit) {
+          goToObject(hit.obj, { animate: true, focusPx: 140 });
+        }
+        lastClick = now;
+      });
+
+      // show info panel
+      function showInfo(obj, worldX, worldY) {
+        selectedObject = Object.assign({}, obj);
+        selectedObject._x = worldX;
+        selectedObject._y = worldY;
+
+        infoBox.style.display = "block";
+        const moonsCount = Array.isArray(obj.moons) ? obj.moons.length : 0;
+        infoBox.innerHTML = `
+    <div style="font-weight:700;color:#fff">${obj.name}</div>
+    <div class="small">Type: ${obj.type || "—"}</div>
+    <div class="small">Radius: ${numberWithCommas(obj.radius_km)} km</div>
+    <div class="small">Distance: ${obj.distance_mkm ?? "—"} million km</div>
+    <div class="small">Orbital period: ${obj.period_days ?? "—"} days</div>
+    <div class="small">Moons: ${moonsCount}</div>
+    <div style="margin-top:8px"><button id="goBtn">Go to planet</button></div>
+  `;
+        document
+          .getElementById("goBtn")
+          .addEventListener("click", () =>
+            goToObject(obj, { animate: true, focusPx: 180 })
+          );
+      }
+
+      // goToObject: animate zoom+center so object appears centered and visible at focusPx radius
+      let goAnim = null;
+      function goToObject(obj, { animate = true, focusPx = 120 } = {}) {
+        // object's current world pos
+        const wx = Math.cos(obj.angle) * obj.distance_mkm * distanceScale;
+        const wy = Math.sin(obj.angle) * obj.distance_mkm * distanceScale;
+        obj._x = wx;
+        obj._y = wy;
+
+        const displayRadiusWorld = Math.max(1.2, obj.radius_km * sizeScale); // world px before zoom
+        const desiredZoom = Math.min(
+          8,
+          Math.max(0.01, focusPx / Math.max(1, displayRadiusWorld))
+        );
+
+        const targetOx = -wx * desiredZoom;
+        const targetOy = -wy * desiredZoom;
+
+        if (!animate) {
+          zoom = desiredZoom;
+          offsetX = targetOx;
+          offsetY = targetOy;
+          updateUI();
+          return;
+        }
+
+        const start = { z: zoom, ox: offsetX, oy: offsetY };
+        const end = { z: desiredZoom, ox: targetOx, oy: targetOy };
+        const dur = 700;
+        const t0 = performance.now();
+        if (goAnim) cancelAnimationFrame(goAnim);
+        function step(t) {
+          const p = Math.min(1, (t - t0) / dur);
+          // smooth ease in-out
+          const ease = p < 0.5 ? 2 * p * p : -1 + (4 - 2 * p) * p;
+          zoom = start.z + (end.z - start.z) * ease;
+          offsetX = start.ox + (end.ox - start.ox) * ease;
+          offsetY = start.oy + (end.oy - start.oy) * ease;
+          updateUI();
+          if (p < 1) goAnim = requestAnimationFrame(step);
+          else goAnim = null;
+        }
+        goAnim = requestAnimationFrame(step);
+      }
+
+      // simple utility
+      function numberWithCommas(x) {
+        return String(x).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+      }
+
+      // main animation loop
+      function draw() {
+        const now = performance.now();
+        const dt = Math.min(0.06, (now - lastTS) / 1000);
+        lastTS = now;
+
+        // update sim time
+        if (!paused) {
+          const secFactor = dt * speed;
+          // update each body's angle (radians/sec from period_days)
+          for (const b of bodies) {
+            if (b.id === "sun") continue;
+            const w =
+              b.period_days && b.period_days !== 0
+                ? (2 * Math.PI) / (b.period_days * 86400)
+                : 0;
+            b.angle += w * secFactor;
+            if (Array.isArray(b.moons)) {
+              for (const m of b.moons) {
+                const wm =
+                  m.period_days && m.period_days !== 0
+                    ? (2 * Math.PI) / (m.period_days * 86400)
+                    : 0;
+                m.angle += wm * secFactor;
+              }
             }
           }
-          if (dist2 < 1e10) continue;
-          const force = (G * body.mass) / dist2;
-          ax += (force * dx) / dist;
-          ay += (force * dy) / dist;
         }
-        if (!landed) {
-          rocket.vx += ax * dt;
-          rocket.vy += ay * dt;
-          rocket.x += rocket.vx * dt;
-          rocket.y += rocket.vy * dt;
+
+        // camera keyboard movement (WASD)
+        const camSpeed = 1200 * dt * (1 / Math.max(0.05, zoom));
+        if (keys["w"]) offsetY += camSpeed;
+        if (keys["s"]) offsetY -= camSpeed;
+        if (keys["a"]) offsetX += camSpeed;
+        if (keys["d"]) offsetX -= camSpeed;
+
+        // clear
+        ctx.clearRect(0, 0, W, H);
+
+        // draw galaxies if zoomed out enough
+        if (zoom < 0.045) {
+          ctx.save();
+          for (const g of galaxies) {
+            const sc = worldToScreen(g.x * 0.6, g.y * 0.6); // galaxy spread larger
+            const maxR = g.size * (0.8 + (1 - zoom));
+            // radial gradient
+            const grad = ctx.createRadialGradient(
+              sc.x,
+              sc.y,
+              0,
+              sc.x,
+              sc.y,
+              maxR
+            );
+            grad.addColorStop(
+              0,
+              `rgba(255,255,255,${Math.min(0.4, g.brightness)})`
+            );
+            grad.addColorStop(0.4, `rgba(200,220,255,${g.brightness * 0.14})`);
+            grad.addColorStop(1, `rgba(30,30,40,0)`);
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(sc.x, sc.y, maxR, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
         }
-      }
 
-      function updateAstronaut(dt) {
-        if (inRocket || isPaused || !onSurface) return;
-
-        const g =
-          (G * landedBody.mass) / (landedBody.radius * landedBody.radius);
-        document.getElementById("gravity").textContent = g.toFixed(2);
-
-        astronaut.vy += g * dt;
-        astronaut.y += astronaut.vy * dt;
-
-        if (keys["a"] || keys["arrowleft"]) astronaut.vx = -3;
-        else if (keys["d"] || keys["arrowright"]) astronaut.vx = 3;
-        else astronaut.vx *= 0.8;
-
-        astronaut.x += astronaut.vx * dt;
-
-        const distToCenter = Math.hypot(
-          astronaut.x - landedBody.x,
-          astronaut.y - landedBody.y
-        );
-        if (distToCenter > landedBody.radius + 15) {
-          const angle = Math.atan2(
-            astronaut.y - landedBody.y,
-            astronaut.x - landedBody.x
-          );
-          astronaut.x =
-            landedBody.x + Math.cos(angle) * (landedBody.radius + 15);
-          astronaut.y =
-            landedBody.y + Math.sin(angle) * (landedBody.radius + 15);
-          astronaut.vy = 0;
-          astronaut.onGround = true;
-        } else if (distToCenter < landedBody.radius + 10) {
-          astronaut.onGround = true;
-          astronaut.vy = 0;
-          const angle = Math.atan2(
-            astronaut.y - landedBody.y,
-            astronaut.x - landedBody.x
-          );
-          astronaut.x =
-            landedBody.x + Math.cos(angle) * (landedBody.radius + 12);
-          astronaut.y =
-            landedBody.y + Math.sin(angle) * (landedBody.radius + 12);
-        } else {
-          astronaut.onGround = false;
-        }
-      }
-
-      function exitRocket() {
-        if (!inRocket || !onSurface) return;
-        inRocket = false;
-        astronaut.x = rocket.x;
-        astronaut.y = rocket.y;
-        astronaut.vx = 0;
-        astronaut.vy = 0;
-        document.getElementById("astronaut-ui").style.display = "block";
-      }
-
-      function enterRocket() {
-        if (inRocket || !onSurface) return;
-        const dist = Math.hypot(astronaut.x - rocket.x, astronaut.y - rocket.y);
-        if (dist < 30000) {
-          inRocket = true;
-          document.getElementById("astronaut-ui").style.display = "none";
-        }
-      }
-
-      // ======= Render =======
-      function drawStars() {
-        if (camera.scale > 1e-8) return;
-        ctx.fillStyle = "white";
-        for (let i = 0; i < 800; i++) {
-          const x = (i * 137.3 + Date.now() * 0.0001) % canvas.width;
-          const y = (i * 241.7 + Date.now() * 0.00007) % canvas.height;
-          const size = i % 3 === 0 ? 1.5 : 1;
-          ctx.fillRect(x, y, size, size);
-        }
-      }
-
-      function drawRocket() {
-        if (!inRocket) return;
+        // draw stars (always)
         ctx.save();
-        ctx.translate(
-          camera.worldToScreenX(rocket.x),
-          camera.worldToScreenY(rocket.y)
-        );
-        ctx.rotate(rocket.angle);
-        const s = Math.max(15, rocket.size * camera.scale * 1000);
-        ctx.fillStyle = rocket.thrust > 0 ? "#FFAA00" : "#FFFFFF";
-        ctx.shadowColor = "#FFFF00";
-        ctx.shadowBlur = 20;
-        ctx.beginPath();
-        ctx.moveTo(s, 0);
-        ctx.lineTo(-s * 0.8, -s * 0.5);
-        ctx.lineTo(-s * 0.6, s * 0.5);
-        ctx.closePath();
-        ctx.fill();
-        if (rocket.thrust > 0) {
-          ctx.shadowBlur = 30;
-          ctx.fillStyle = "#FF4500";
+        ctx.fillStyle = "#ffffff";
+        for (const s of stars) {
+          const sc = worldToScreen(s.x, s.y);
+          if (sc.x < -50 || sc.x > W + 50 || sc.y < -50 || sc.y > H + 50)
+            continue;
+          ctx.globalAlpha = Math.min(1, 0.6 + s.r / 1.5);
           ctx.beginPath();
-          ctx.moveTo(-s * 0.8, -s * 0.2);
-          ctx.quadraticCurveTo(-s * 3, 0, -s * 0.8, s * 0.2);
+          ctx.arc(sc.x, sc.y, s.r, 0, Math.PI * 2);
           ctx.fill();
         }
+        ctx.globalAlpha = 1;
         ctx.restore();
 
-        if (rocket.trail.length > 1) {
-          ctx.beginPath();
-          for (let i = 0; i < rocket.trail.length; i++) {
-            const p = rocket.trail[i];
-            const sx = camera.worldToScreenX(p.x);
-            const sy = camera.worldToScreenY(p.y);
-            if (i === 0) ctx.moveTo(sx, sy);
-            else ctx.lineTo(sx, sy);
-          }
-          ctx.strokeStyle = "rgba(255,150,0,0.6)";
-          ctx.lineWidth = 2;
-          ctx.stroke();
-        }
-      }
-
-      function drawAstronaut() {
-        if (inRocket) return;
-        const sx = camera.worldToScreenX(astronaut.x);
-        const sy = camera.worldToScreenY(astronaut.y);
-        const size = astronaut.size * camera.scale * 1000;
-        const s = Math.max(10, size);
-        ctx.fillStyle = "#00ff88";
+        // draw Sun
+        const sunDisplay = Math.max(2, SUN_RADIUS_KM * sizeScale);
+        const sunScreen = worldToScreen(0, 0);
         ctx.beginPath();
-        ctx.arc(sx, sy - s * 0.6, s * 0.4, 0, Math.PI * 2); // head
+        ctx.fillStyle = bodies[0].color;
+        ctx.arc(sunScreen.x, sunScreen.y, sunDisplay * zoom, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillRect(sx - s * 0.3, sy - s * 0.3, s * 0.6, s * 0.8); // body
-      }
 
-      // ======= UI Functions =======
-      function changeTimeScale(dir) {
-        currentPresetIndex = Math.max(
-          0,
-          Math.min(TIME_PRESETS.length - 1, currentPresetIndex + dir)
-        );
-        timeScale = TIME_PRESETS[currentPresetIndex];
-        updateTimeDisplay();
-        updateActiveButton();
-      }
-      function setTimeScale(val) {
-        const idx = TIME_PRESETS.indexOf(val);
-        if (idx !== -1) {
-          currentPresetIndex = idx;
-          timeScale = val;
-          updateTimeDisplay();
-          updateActiveButton();
-        }
-      }
-      function updateTimeDisplay() {
-        document.getElementById("time-scale-value").textContent =
-          timeScale + "×";
-      }
-      function updateActiveButton() {
-        document.querySelectorAll("#time-controls button").forEach((btn, i) => {
-          if (i > 0 && i < 7)
-            btn.classList.toggle("active", TIME_PRESETS[i - 1] === timeScale);
-        });
-      }
-      function resetRocket() {
-        initRocket();
-        centerOnRocket();
-      }
-      function centerOnRocket() {
-        camera.x = rocket.x;
-        camera.y = rocket.y;
-        camera.targetScale = onSurface ? 2e-6 : 5e-7;
-      }
-      function showInfo(body) {
-        document.getElementById("info-name").textContent = body.name;
-        document.getElementById("info-mass").textContent = `Mass: ${formatSci(
-          body.mass
-        )} kg`;
-        document.getElementById(
-          "info-radius"
-        ).textContent = `Radius: ${formatSci(body.radius)} m`;
-        const sun = bodies[0];
-        const distToSun = Math.hypot(body.x - sun.x, body.y - sun.y);
-        document.getElementById(
-          "info-distance"
-        ).textContent = `Distance from Sun: ${formatSci(distToSun)} m`;
-        const vel = Math.hypot(body.vx, body.vy);
-        document.getElementById(
-          "info-velocity"
-        ).textContent = `Velocity: ${vel.toExponential(2)} m/s`;
-        document.getElementById("info-panel").style.display = "block";
-      }
-      function closeInfo() {
-        document.getElementById("info-panel").style.display = "none";
-      }
-      function formatSci(n) {
-        return n
-          .toExponential(2)
-          .replace(
-            /e\+?(-?)(\d+)/,
-            (m, s, e) => `×10${s === "-" ? "⁻" : ""}${e}`
+        // draw orbits, planets, moons
+        for (const p of bodies) {
+          if (p.id === "sun") continue;
+          const wx = Math.cos(p.angle) * p.distance_mkm * distanceScale;
+          const wy = Math.sin(p.angle) * p.distance_mkm * distanceScale;
+          p._x = wx;
+          p._y = wy;
+
+          // orbit circle using screen radius for visual accuracy
+          const orbitScreenCenter = sunScreen;
+          const posScreen = worldToScreen(wx, wy);
+          const orbitRadiusScreen = Math.hypot(
+            posScreen.x - orbitScreenCenter.x,
+            posScreen.y - orbitScreenCenter.y
           );
-      }
-
-      // ======= Main Loop =======
-      let lastTime = null;
-      function loop(timestamp) {
-        if (!lastTime) lastTime = timestamp;
-        const dtReal = Math.min((timestamp - lastTime) / 1000, 0.1);
-        lastTime = timestamp;
-        const dt = isPaused ? 0 : dtReal * timeScale;
-
-        for (const body of bodies) body.step(bodies, dt);
-        updateRocket(dt);
-        updateAstronaut(dt);
-
-        camera.scale += (camera.targetScale - camera.scale) * 0.1;
-        const target = inRocket ? rocket : astronaut;
-        camera.x += (target.x - camera.x) * 0.05;
-        camera.y += (target.y - camera.y) * 0.05;
-
-        ctx.fillStyle = "#000015";
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        drawStars();
-        for (const b of bodies) b.draw(ctx, camera);
-        drawRocket();
-        drawAstronaut();
-
-        const v = Math.hypot(rocket.vx, rocket.vy) / 1000;
-        document.getElementById("vel").textContent = v.toFixed(1);
-        const nearest = bodies.reduce((a, b) =>
-          Math.hypot(b.x - rocket.x, b.y - rocket.y) <
-          Math.hypot(a.x - rocket.x, a.y - rocket.y)
-            ? b
-            : a
-        );
-        const alt =
-          Math.max(
+          ctx.beginPath();
+          ctx.strokeStyle = "rgba(255,255,255,0.2)";
+          ctx.lineWidth = 1;
+          ctx.arc(
+            orbitScreenCenter.x,
+            orbitScreenCenter.y,
+            orbitRadiusScreen,
             0,
-            Math.hypot(rocket.x - nearest.x, rocket.y - nearest.y) -
-              nearest.radius
-          ) / 1000;
-        document.getElementById("alt").textContent = alt.toFixed(0);
+            Math.PI * 2
+          );
+          ctx.stroke();
 
-        requestAnimationFrame(loop);
+          // planet
+          const displayR = Math.max(1.2, p.radius_km * sizeScale);
+          ctx.beginPath();
+          ctx.fillStyle = p.color || "#bbb";
+          ctx.arc(posScreen.x, posScreen.y, displayR * zoom, 0, Math.PI * 2);
+          ctx.fill();
+
+          // moons (scale moon orbit distance up a bit for visibility)
+          if (Array.isArray(p.moons) && p.moons.length) {
+            for (const m of p.moons) {
+              const mx =
+                wx + Math.cos(m.angle) * m.distance_mkm * distanceScale * 140;
+              const my =
+                wy + Math.sin(m.angle) * m.distance_mkm * distanceScale * 140;
+              m._x = mx;
+              m._y = my;
+              const mR = Math.max(0.7, m.radius_km * sizeScale);
+              const ms = worldToScreen(mx, my);
+              ctx.beginPath();
+              ctx.fillStyle = m.color || "#ddd";
+              ctx.arc(ms.x, ms.y, mR * zoom, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+        }
+
+        // update UI
+        updateUI();
+
+        requestAnimationFrame(draw);
+      }
+      lastTS = performance.now();
+      requestAnimationFrame(draw);
+
+      // helpers
+      function updateUI() {
+        speedValEl.textContent = speed.toFixed(2);
+        zoomValEl.textContent = zoom.toFixed(2);
+      }
+      function worldToScreen(x, y) {
+        return { x: W / 2 + offsetX + x * zoom, y: H / 2 + offsetY + y * zoom };
+      }
+      function screenToWorld(sx, sy) {
+        return {
+          x: (sx - W / 2 - offsetX) / zoom,
+          y: (sy - H / 2 - offsetY) / zoom,
+        };
       }
 
-      // Start
-      initRocket();
-      centerOnRocket();
-      updateActiveButton();
-      requestAnimationFrame(loop);
+      // resize
+      window.addEventListener("resize", () => {
+        W = canvas.width = innerWidth;
+        H = canvas.height = innerHeight;
+      });
+
+      // log suggestions for future features
+      console.log(
+        "Ready. Suggestions: textures (NASA), Saturn rings, astronaut landing, 3D conversion (Three.js)."
+      );
     </script>
   </body>
 </html>

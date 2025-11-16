@@ -1,44 +1,864 @@
 <!DOCTYPE html>
-<html>
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SpaceYarik Simulator</title>
-    <link rel="stylesheet" href="style.css">
-</head>
-<body>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Solar System + Astronaut (Pause, Engine 0-100%, Land & Walk)</title>
+    <style>
+      body {
+        margin: 0;
+        overflow: hidden;
+        background: #000;
+        color: #fff;
+        font-family: Arial, sans-serif;
+      }
+      canvas {
+        display: block;
+      }
+      #ui {
+        position: absolute;
+        top: 10px;
+        left: 10px;
+        background: rgba(0, 0, 0, 0.85);
+        padding: 15px;
+        border-radius: 10px;
+        min-width: 260px;
+        border: 1px solid #555;
+        box-shadow: 0 0 25px rgba(255, 255, 255, 0.15);
+        z-index: 100;
+      }
+      #ui h3 {
+        margin: 0 0 12px 0;
+        font-size: 17px;
+        color: #00ffcc;
+      }
+      #time-controls {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 10px 0;
+        flex-wrap: wrap;
+      }
+      #time-controls button {
+        background: #1a5fb4;
+        color: white;
+        border: none;
+        padding: 6px 10px;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 13px;
+      }
+      #time-controls button:hover {
+        background: #2563eb;
+      }
+      #time-controls button.active {
+        background: #16a34a;
+        font-weight: bold;
+      }
+      #time-scale-value {
+        min-width: 70px;
+        text-align: center;
+        font-weight: bold;
+        color: #00ff88;
+      }
+      #engine-control {
+        margin: 15px 0;
+      }
+      #engine-control label {
+        display: block;
+        margin-bottom: 5px;
+        font-size: 13px;
+      }
+      #engine-slider {
+        width: 100%;
+        height: 6px;
+        border-radius: 3px;
+        background: #333;
+        outline: none;
+        -webkit-appearance: none;
+      }
+      #engine-slider::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        background: #00ff88;
+        cursor: pointer;
+      }
+      #engine-value {
+        font-weight: bold;
+        color: #00ff88;
+        margin-top: 5px;
+      }
+      #rocket-stats {
+        font-size: 13px;
+        margin: 10px 0;
+      }
+      #rocket-stats span {
+        display: inline-block;
+        width: 85px;
+      }
+      .btn-group {
+        display: flex;
+        gap: 6px;
+        margin-top: 8px;
+      }
+      .btn {
+        background: #dc2626;
+        color: white;
+        border: none;
+        padding: 6px 12px;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 12px;
+        flex: 1;
+      }
+      .btn:hover {
+        background: #ef4444;
+      }
+      .btn.green {
+        background: #16a34a;
+      }
+      .btn.green:hover {
+        background: #22c55e;
+      }
+      #controls {
+        position: absolute;
+        top: 10px;
+        right: 10px;
+        background: rgba(0, 0, 0, 0.85);
+        padding: 12px;
+        border-radius: 8px;
+        font-size: 12px;
+        border: 1px solid #555;
+        max-width: 220px;
+      }
+      #controls span {
+        color: #00ff88;
+        font-weight: bold;
+      }
+      #info-panel {
+        position: absolute;
+        bottom: 20px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: rgba(0, 0, 0, 0.95);
+        padding: 20px;
+        border-radius: 12px;
+        max-width: 420px;
+        text-align: center;
+        display: none;
+        border: 2px solid #666;
+        box-shadow: 0 0 30px rgba(255, 255, 255, 0.2);
+        z-index: 100;
+      }
+      #info-panel h3 {
+        margin: 0 0 10px 0;
+        color: #00ffcc;
+      }
+      #info-panel p {
+        margin: 5px 0;
+        font-size: 14px;
+      }
+      #close-info {
+        margin-top: 15px;
+        background: #dc2626;
+        color: white;
+        border: none;
+        padding: 8px 16px;
+        border-radius: 6px;
+        cursor: pointer;
+      }
+      #close-info:hover {
+        background: #ef4444;
+      }
+      #astronaut-ui {
+        position: absolute;
+        bottom: 20px;
+        left: 20px;
+        background: rgba(0, 0, 0, 0.9);
+        padding: 12px;
+        border-radius: 8px;
+        font-size: 14px;
+        display: none;
+        border: 1px solid #555;
+        z-index: 100;
+      }
+      #astronaut-ui strong {
+        color: #00ff88;
+      }
+      #pause-overlay {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0, 0, 0, 0.8);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        font-size: 48px;
+        color: #00ff88;
+        z-index: 200;
+        display: none;
+      }
+      #pause-overlay div {
+        margin: 10px 0;
+        font-size: 24px;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="canvas"></canvas>
+
+    <!-- Pause Overlay -->
+    <div id="pause-overlay">
+      <div>PAUSED</div>
+      <div style="font-size: 18px">Press SPACE to resume</div>
+    </div>
+
+    <!-- Main UI -->
     <div id="ui">
-        <div id="settings-btn">⚙️</div>
-        <div id="settings-panel" style="display: none;">
-            <h2>Settings</h2>
-            <div>
-                <button id="lang-switcher">Switch Language</button>
-            </div>
-            <div>
-                <label for="volume-slider">Volume:</label>
-                <input type="range" id="volume-slider" min="0" max="1" step="0.1" value="1">
-            </div>
-        </div>
-        <div id="info-panel" style="display: none;"></div>
-        <div id="game-controls">
-            <button id="zoom-in-btn">Zoom In</button>
-            <button id="zoom-out-btn">Zoom Out</button>
-            <button id="speed-x1-btn">Speed x1</button>
-            <button id="speed-x2-btn">Speed x2</button>
-            <button id="speed-x5-btn">Speed x5</button>
-        </div>
+      <h3>Solar System + Astronaut</h3>
+
+      <div><strong>Time Scale:</strong></div>
+      <div id="time-controls">
+        <button onclick="changeTimeScale(-1)">◀</button>
+        <button onclick="setTimeScale(0.1)">0.1×</button>
+        <button onclick="setTimeScale(1)">1×</button>
+        <button onclick="setTimeScale(10)">10×</button>
+        <button onclick="setTimeScale(100)">100×</button>
+        <button onclick="setTimeScale(1000)">1k×</button>
+        <button onclick="setTimeScale(10000)">10k×</button>
+        <button onclick="changeTimeScale(1)">▶</button>
+      </div>
+      <div id="time-scale-value">1×</div>
+
+      <div id="engine-control">
+        <label for="engine-slider"><strong>Engine Power:</strong></label>
+        <input type="range" id="engine-slider" min="0" max="100" value="0" />
+        <div id="engine-value">0%</div>
+      </div>
+
+      <div id="rocket-stats">
+        <div><span>Vel:</span> <span id="vel">0</span> km/s</div>
+        <div><span>Alt:</span> <span id="alt">0</span> km</div>
+        <div><span>Fuel:</span> <span id="fuel">∞</span></div>
+      </div>
+      <div class="btn-group">
+        <button class="btn" onclick="resetRocket()">Reset</button>
+        <button class="btn" onclick="centerOnRocket()">Center</button>
+        <button class="btn green" onclick="exitRocket()">Exit</button>
+      </div>
     </div>
-    <div id="game-container"></div>
-    <div id="mobile-controls">
-        <button id="left-btn">Left</button>
-        <button id="right-btn">Right</button>
-        <button id="up-btn">Up</button>
-        <button id="e-btn">E</button>
-        <button id="f-btn">F</button>
-        <button id="n-btn">N</button>
+
+    <!-- Astronaut UI (on surface) -->
+    <div id="astronaut-ui">
+      <div><strong>Astronaut Mode</strong></div>
+      <div>Gravity: <span id="gravity">0</span> m/s²</div>
+      <div>Press <strong>SPACE</strong> to jump</div>
+      <div>Press <strong>E</strong> to enter rocket</div>
     </div>
-    <script src="lib/phaser.min.js"></script>
-    <script src="localization.js"></script>
-    <script src="data.js"></script>
-    <script src="game.js"></script>
-</body>
+
+    <!-- Controls -->
+    <div id="controls">
+      <strong>Controls:</strong><br />
+      <span>W / ↑</span> Thrust (in rocket)<br />
+      <span>A/D</span> Rotate / Move<br />
+      <span>SPACE</span> Brake / Jump / Pause<br />
+      <span>E</span> Enter Rocket<br />
+      <span>Mouse Wheel</span> Zoom<br />
+      <span>Drag</span> Pan<br />
+      <span>R</span> Center Rocket<br />
+      <span>Click</span> Object Info
+    </div>
+
+    <!-- Info Panel -->
+    <div id="info-panel">
+      <h3 id="info-name">Object</h3>
+      <p id="info-mass">Mass: -</p>
+      <p id="info-radius">Radius: -</p>
+      <p id="info-distance">Distance from Sun: -</p>
+      <p id="info-velocity">Velocity: -</p>
+      <button id="close-info" onclick="closeInfo()">Close</button>
+    </div>
+
+    <script>
+      // ======= Setup Canvas =======
+      const canvas = document.getElementById("canvas");
+      const ctx = canvas.getContext("2d");
+      function resize() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+      }
+      window.addEventListener("resize", resize);
+      resize();
+
+      // ======= Constants =======
+      const G = 6.6743e-11;
+      let timeScale = 1;
+      const TIME_PRESETS = [0.1, 1, 10, 100, 1000, 10000];
+      let currentPresetIndex = 1;
+      let isPaused = false;
+
+      // Thrust power: 0 to 100%
+      const MAX_THRUST = 2e8; // Much stronger than before
+      let enginePower = 0;
+
+      // ======= Game State =======
+      let inRocket = true;
+      let onSurface = false;
+      let landedBody = null;
+
+      // ======= Rocket =======
+      const rocket = {
+        x: 0,
+        y: 0,
+        vx: 0,
+        vy: 0,
+        angle: 0,
+        thrust: 0,
+        fuel: Infinity,
+        mass: 5e5,
+        size: 25,
+        trail: [],
+      };
+
+      // ======= Astronaut =======
+      const astronaut = {
+        x: 0,
+        y: 0,
+        vx: 0,
+        vy: 0,
+        onGround: false,
+        size: 12,
+      };
+
+      function initRocket() {
+        const earth = bodies.find((b) => b.name === "Earth");
+        if (!earth) return;
+        const altitude = 500000;
+        rocket.x = earth.x + earth.radius + altitude;
+        rocket.y = earth.y;
+        rocket.vx = earth.vx + 7.8e3;
+        rocket.vy = earth.vy;
+        rocket.angle = -Math.PI / 2;
+        rocket.trail = [];
+        inRocket = true;
+        onSurface = false;
+        landedBody = null;
+        astronaut.vy = 0;
+      }
+
+      // ======= Body Class =======
+      class Body {
+        constructor(name, mass, x, y, vx, vy, radius, color) {
+          this.name = name;
+          this.mass = mass;
+          this.x = x;
+          this.y = y;
+          this.vx = vx;
+          this.vy = vy;
+          this.radius = radius;
+          this.color = color;
+          this.trail = [];
+        }
+        updateAcceleration(bodies) {
+          let ax = 0,
+            ay = 0;
+          for (const other of bodies) {
+            if (other === this) continue;
+            const dx = other.x - this.x;
+            const dy = other.y - this.y;
+            const dist2 = dx * dx + dy * dy;
+            if (dist2 < 1e10) continue;
+            const force = (G * other.mass) / dist2;
+            const dist = Math.sqrt(dist2);
+            ax += (force * dx) / dist;
+            ay += (force * dy) / dist;
+          }
+          return { ax, ay };
+        }
+        step(bodies, dt) {
+          const { ax, ay } = this.updateAcceleration(bodies);
+          this.vx += ax * dt;
+          this.vy += ay * dt;
+          this.x += this.vx * dt;
+          this.y += this.vy * dt;
+          this.trail.push({ x: this.x, y: this.y });
+          if (this.trail.length > 300) this.trail.shift();
+        }
+        draw(ctx, cam) {
+          if (this.trail.length > 1) {
+            ctx.beginPath();
+            for (let i = 0; i < this.trail.length; i++) {
+              const p = this.trail[i];
+              const sx = cam.worldToScreenX(p.x);
+              const sy = cam.worldToScreenY(p.y);
+              if (i === 0) ctx.moveTo(sx, sy);
+              else ctx.lineTo(sx, sy);
+            }
+            ctx.strokeStyle = this.color + "40";
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+          }
+          const sx = cam.worldToScreenX(this.x);
+          const sy = cam.worldToScreenY(this.y);
+          const sr = Math.max(3, this.radius * cam.scale);
+          ctx.beginPath();
+          ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+          ctx.fillStyle = this.color;
+          ctx.fill();
+          if (sr > 15) {
+            ctx.fillStyle = "white";
+            ctx.font = `${Math.max(10, sr / 4)}px Arial`;
+            ctx.textAlign = "center";
+            ctx.fillText(this.name, sx, sy - sr - 5);
+          }
+        }
+      }
+
+      // ======= Camera =======
+      const camera = {
+        x: 0,
+        y: 0,
+        scale: 1e-9,
+        targetScale: 1e-9,
+        zoomSpeed: 1.15,
+        worldToScreenX(x) {
+          return (x - this.x) * this.scale + canvas.width / 2;
+        },
+        worldToScreenY(y) {
+          return (y - this.y) * this.scale + canvas.height / 2;
+        },
+        screenToWorldX(sx) {
+          return (sx - canvas.width / 2) / this.scale + this.x;
+        },
+        screenToWorldY(sy) {
+          return (sy - canvas.height / 2) / this.scale + this.y;
+        },
+      };
+
+      // ======= Input =======
+      const keys = {};
+      window.addEventListener("keydown", (e) => {
+        const k = e.key.toLowerCase();
+        keys[k] = true;
+        if (k === " ") {
+          e.preventDefault();
+          if (inRocket) {
+            isPaused = !isPaused;
+            document.getElementById("pause-overlay").style.display = isPaused
+              ? "flex"
+              : "none";
+          } else if (onSurface) {
+            if (astronaut.onGround) astronaut.vy = -Math.sqrt(2 * 9.8 * 3); // jump
+          }
+        }
+        if (k === "e" && !inRocket && onSurface) enterRocket();
+        if (k === "r") centerOnRocket();
+      });
+      window.addEventListener(
+        "keyup",
+        (e) => (keys[e.key.toLowerCase()] = false)
+      );
+
+      // Engine slider
+      const engineSlider = document.getElementById("engine-slider");
+      const engineValue = document.getElementById("engine-value");
+      engineSlider.addEventListener("input", () => {
+        enginePower = engineSlider.value;
+        engineValue.textContent = enginePower + "%";
+      });
+
+      // Mouse
+      let dragging = false,
+        dragStart = null;
+      canvas.addEventListener("wheel", (e) => {
+        e.preventDefault();
+        const factor = e.deltaY < 0 ? camera.zoomSpeed : 1 / camera.zoomSpeed;
+        camera.targetScale *= factor;
+      });
+      canvas.addEventListener("mousedown", (e) => {
+        if (e.button === 0) {
+          const wx = camera.screenToWorldX(e.clientX);
+          const wy = camera.screenToWorldY(e.clientY);
+          let closest = null,
+            minDist = Infinity;
+          for (const body of bodies) {
+            const d = Math.hypot(body.x - wx, body.y - wy);
+            if (d < body.radius * 3 && d < minDist) {
+              minDist = d;
+              closest = body;
+            }
+          }
+          if (closest) {
+            showInfo(closest);
+            return;
+          }
+        }
+        dragging = true;
+        dragStart = {
+          x: e.clientX,
+          y: e.clientY,
+          camx: camera.x,
+          camy: camera.y,
+        };
+      });
+      canvas.addEventListener("mousemove", (e) => {
+        if (!dragging) return;
+        const dx = (e.clientX - dragStart.x) / camera.scale;
+        const dy = (e.clientY - dragStart.y) / camera.scale;
+        camera.x = dragStart.camx - dx;
+        camera.y = dragStart.camy - dy;
+      });
+      canvas.addEventListener("mouseup", () => (dragging = false));
+      canvas.addEventListener("mouseleave", () => (dragging = false));
+
+      // ======= Bodies =======
+      const bodies = [];
+      bodies.push(new Body("Sun", 1.989e30, 0, 0, 0, 0, 6.957e8, "#FDB813"));
+      function addPlanet(n, m, d, s, r, c) {
+        bodies.push(new Body(n, m, d, 0, 0, s, r, c));
+      }
+      addPlanet("Mercury", 3.3e23, 5.79e10, 4.79e4, 2.44e6, "#8C7853");
+      addPlanet("Venus", 4.87e24, 1.082e11, 3.5e4, 6.05e6, "#FFC649");
+      addPlanet("Earth", 5.97e24, 1.496e11, 2.98e4, 6.37e6, "#6B93D6");
+      addPlanet("Mars", 6.42e23, 2.279e11, 2.41e4, 3.39e6, "#CD5C5C");
+      addPlanet("Jupiter", 1.9e27, 7.785e11, 1.31e4, 6.99e7, "#D8A567");
+      addPlanet("Saturn", 5.68e26, 1.433e12, 9.7e3, 5.82e7, "#FAD5A5");
+      addPlanet("Uranus", 8.68e25, 2.877e12, 6.8e3, 2.54e7, "#4FD0E7");
+      addPlanet("Neptune", 1.02e26, 4.503e12, 5.4e3, 2.46e7, "#4B70DD");
+      const earth = bodies.find((b) => b.name === "Earth");
+      if (earth) {
+        bodies.push(
+          new Body(
+            "Moon",
+            7.35e22,
+            earth.x + 3.84e8,
+            earth.y,
+            0,
+            earth.vy + 1.022e3,
+            1.737e6,
+            "#C0C0C0"
+          )
+        );
+      }
+
+      // ======= Physics =======
+      function updateRocket(dt) {
+        if (!inRocket || isPaused) return;
+
+        const thrust = (enginePower / 100) * MAX_THRUST;
+        if (thrust > 0 && (keys["w"] || keys["arrowup"])) {
+          rocket.thrust = thrust;
+        } else {
+          rocket.thrust = 0;
+        }
+        if (keys["a"] || keys["arrowleft"]) rocket.angle -= 0.05;
+        if (keys["d"] || keys["arrowright"]) rocket.angle += 0.05;
+
+        if (rocket.thrust > 0) {
+          const ax = (Math.cos(rocket.angle) * rocket.thrust) / rocket.mass;
+          const ay = (Math.sin(rocket.angle) * rocket.thrust) / rocket.mass;
+          rocket.vx += ax * dt;
+          rocket.vy += ay * dt;
+          rocket.trail.push({ x: rocket.x, y: rocket.y });
+          if (rocket.trail.length > 200) rocket.trail.shift();
+        }
+
+        // Gravity + Landing
+        let ax = 0,
+          ay = 0;
+        let landed = null;
+        for (const body of bodies) {
+          const dx = body.x - rocket.x;
+          const dy = body.y - rocket.y;
+          const dist2 = dx * dx + dy * dy;
+          const dist = Math.sqrt(dist2);
+          if (dist < body.radius + 15000) {
+            if (Math.abs(rocket.vx * dx + rocket.vy * dy) / dist < 500) {
+              // gentle landing
+              landed = body;
+              rocket.x = body.x + (dx / dist) * (body.radius + 10000);
+              rocket.y = body.y + (dy / dist) * (body.radius + 10000);
+              rocket.vx = body.vx;
+              rocket.vy = body.vy;
+              onSurface = true;
+              landedBody = body;
+              break;
+            } else {
+              alert(`CRASHED into ${body.name}!`);
+              initRocket();
+              centerOnRocket();
+              return;
+            }
+          }
+          if (dist2 < 1e10) continue;
+          const force = (G * body.mass) / dist2;
+          ax += (force * dx) / dist;
+          ay += (force * dy) / dist;
+        }
+        if (!landed) {
+          rocket.vx += ax * dt;
+          rocket.vy += ay * dt;
+          rocket.x += rocket.vx * dt;
+          rocket.y += rocket.vy * dt;
+        }
+      }
+
+      function updateAstronaut(dt) {
+        if (inRocket || isPaused || !onSurface) return;
+
+        const g =
+          (G * landedBody.mass) / (landedBody.radius * landedBody.radius);
+        document.getElementById("gravity").textContent = g.toFixed(2);
+
+        astronaut.vy += g * dt;
+        astronaut.y += astronaut.vy * dt;
+
+        if (keys["a"] || keys["arrowleft"]) astronaut.vx = -3;
+        else if (keys["d"] || keys["arrowright"]) astronaut.vx = 3;
+        else astronaut.vx *= 0.8;
+
+        astronaut.x += astronaut.vx * dt;
+
+        const distToCenter = Math.hypot(
+          astronaut.x - landedBody.x,
+          astronaut.y - landedBody.y
+        );
+        if (distToCenter > landedBody.radius + 15) {
+          const angle = Math.atan2(
+            astronaut.y - landedBody.y,
+            astronaut.x - landedBody.x
+          );
+          astronaut.x =
+            landedBody.x + Math.cos(angle) * (landedBody.radius + 15);
+          astronaut.y =
+            landedBody.y + Math.sin(angle) * (landedBody.radius + 15);
+          astronaut.vy = 0;
+          astronaut.onGround = true;
+        } else if (distToCenter < landedBody.radius + 10) {
+          astronaut.onGround = true;
+          astronaut.vy = 0;
+          const angle = Math.atan2(
+            astronaut.y - landedBody.y,
+            astronaut.x - landedBody.x
+          );
+          astronaut.x =
+            landedBody.x + Math.cos(angle) * (landedBody.radius + 12);
+          astronaut.y =
+            landedBody.y + Math.sin(angle) * (landedBody.radius + 12);
+        } else {
+          astronaut.onGround = false;
+        }
+      }
+
+      function exitRocket() {
+        if (!inRocket || !onSurface) return;
+        inRocket = false;
+        astronaut.x = rocket.x;
+        astronaut.y = rocket.y;
+        astronaut.vx = 0;
+        astronaut.vy = 0;
+        document.getElementById("astronaut-ui").style.display = "block";
+      }
+
+      function enterRocket() {
+        if (inRocket || !onSurface) return;
+        const dist = Math.hypot(astronaut.x - rocket.x, astronaut.y - rocket.y);
+        if (dist < 30000) {
+          inRocket = true;
+          document.getElementById("astronaut-ui").style.display = "none";
+        }
+      }
+
+      // ======= Render =======
+      function drawStars() {
+        if (camera.scale > 1e-8) return;
+        ctx.fillStyle = "white";
+        for (let i = 0; i < 800; i++) {
+          const x = (i * 137.3 + Date.now() * 0.0001) % canvas.width;
+          const y = (i * 241.7 + Date.now() * 0.00007) % canvas.height;
+          const size = i % 3 === 0 ? 1.5 : 1;
+          ctx.fillRect(x, y, size, size);
+        }
+      }
+
+      function drawRocket() {
+        if (!inRocket) return;
+        ctx.save();
+        ctx.translate(
+          camera.worldToScreenX(rocket.x),
+          camera.worldToScreenY(rocket.y)
+        );
+        ctx.rotate(rocket.angle);
+        const s = Math.max(15, rocket.size * camera.scale * 1000);
+        ctx.fillStyle = rocket.thrust > 0 ? "#FFAA00" : "#FFFFFF";
+        ctx.shadowColor = "#FFFF00";
+        ctx.shadowBlur = 20;
+        ctx.beginPath();
+        ctx.moveTo(s, 0);
+        ctx.lineTo(-s * 0.8, -s * 0.5);
+        ctx.lineTo(-s * 0.6, s * 0.5);
+        ctx.closePath();
+        ctx.fill();
+        if (rocket.thrust > 0) {
+          ctx.shadowBlur = 30;
+          ctx.fillStyle = "#FF4500";
+          ctx.beginPath();
+          ctx.moveTo(-s * 0.8, -s * 0.2);
+          ctx.quadraticCurveTo(-s * 3, 0, -s * 0.8, s * 0.2);
+          ctx.fill();
+        }
+        ctx.restore();
+
+        if (rocket.trail.length > 1) {
+          ctx.beginPath();
+          for (let i = 0; i < rocket.trail.length; i++) {
+            const p = rocket.trail[i];
+            const sx = camera.worldToScreenX(p.x);
+            const sy = camera.worldToScreenY(p.y);
+            if (i === 0) ctx.moveTo(sx, sy);
+            else ctx.lineTo(sx, sy);
+          }
+          ctx.strokeStyle = "rgba(255,150,0,0.6)";
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+      }
+
+      function drawAstronaut() {
+        if (inRocket) return;
+        const sx = camera.worldToScreenX(astronaut.x);
+        const sy = camera.worldToScreenY(astronaut.y);
+        const size = astronaut.size * camera.scale * 1000;
+        const s = Math.max(10, size);
+        ctx.fillStyle = "#00ff88";
+        ctx.beginPath();
+        ctx.arc(sx, sy - s * 0.6, s * 0.4, 0, Math.PI * 2); // head
+        ctx.fill();
+        ctx.fillRect(sx - s * 0.3, sy - s * 0.3, s * 0.6, s * 0.8); // body
+      }
+
+      // ======= UI Functions =======
+      function changeTimeScale(dir) {
+        currentPresetIndex = Math.max(
+          0,
+          Math.min(TIME_PRESETS.length - 1, currentPresetIndex + dir)
+        );
+        timeScale = TIME_PRESETS[currentPresetIndex];
+        updateTimeDisplay();
+        updateActiveButton();
+      }
+      function setTimeScale(val) {
+        const idx = TIME_PRESETS.indexOf(val);
+        if (idx !== -1) {
+          currentPresetIndex = idx;
+          timeScale = val;
+          updateTimeDisplay();
+          updateActiveButton();
+        }
+      }
+      function updateTimeDisplay() {
+        document.getElementById("time-scale-value").textContent =
+          timeScale + "×";
+      }
+      function updateActiveButton() {
+        document.querySelectorAll("#time-controls button").forEach((btn, i) => {
+          if (i > 0 && i < 7)
+            btn.classList.toggle("active", TIME_PRESETS[i - 1] === timeScale);
+        });
+      }
+      function resetRocket() {
+        initRocket();
+        centerOnRocket();
+      }
+      function centerOnRocket() {
+        camera.x = rocket.x;
+        camera.y = rocket.y;
+        camera.targetScale = onSurface ? 2e-6 : 5e-7;
+      }
+      function showInfo(body) {
+        document.getElementById("info-name").textContent = body.name;
+        document.getElementById("info-mass").textContent = `Mass: ${formatSci(
+          body.mass
+        )} kg`;
+        document.getElementById(
+          "info-radius"
+        ).textContent = `Radius: ${formatSci(body.radius)} m`;
+        const sun = bodies[0];
+        const distToSun = Math.hypot(body.x - sun.x, body.y - sun.y);
+        document.getElementById(
+          "info-distance"
+        ).textContent = `Distance from Sun: ${formatSci(distToSun)} m`;
+        const vel = Math.hypot(body.vx, body.vy);
+        document.getElementById(
+          "info-velocity"
+        ).textContent = `Velocity: ${vel.toExponential(2)} m/s`;
+        document.getElementById("info-panel").style.display = "block";
+      }
+      function closeInfo() {
+        document.getElementById("info-panel").style.display = "none";
+      }
+      function formatSci(n) {
+        return n
+          .toExponential(2)
+          .replace(
+            /e\+?(-?)(\d+)/,
+            (m, s, e) => `×10${s === "-" ? "⁻" : ""}${e}`
+          );
+      }
+
+      // ======= Main Loop =======
+      let lastTime = null;
+      function loop(timestamp) {
+        if (!lastTime) lastTime = timestamp;
+        const dtReal = Math.min((timestamp - lastTime) / 1000, 0.1);
+        lastTime = timestamp;
+        const dt = isPaused ? 0 : dtReal * timeScale;
+
+        for (const body of bodies) body.step(bodies, dt);
+        updateRocket(dt);
+        updateAstronaut(dt);
+
+        camera.scale += (camera.targetScale - camera.scale) * 0.1;
+        const target = inRocket ? rocket : astronaut;
+        camera.x += (target.x - camera.x) * 0.05;
+        camera.y += (target.y - camera.y) * 0.05;
+
+        ctx.fillStyle = "#000015";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        drawStars();
+        for (const b of bodies) b.draw(ctx, camera);
+        drawRocket();
+        drawAstronaut();
+
+        const v = Math.hypot(rocket.vx, rocket.vy) / 1000;
+        document.getElementById("vel").textContent = v.toFixed(1);
+        const nearest = bodies.reduce((a, b) =>
+          Math.hypot(b.x - rocket.x, b.y - rocket.y) <
+          Math.hypot(a.x - rocket.x, a.y - rocket.y)
+            ? b
+            : a
+        );
+        const alt =
+          Math.max(
+            0,
+            Math.hypot(rocket.x - nearest.x, rocket.y - nearest.y) -
+              nearest.radius
+          ) / 1000;
+        document.getElementById("alt").textContent = alt.toFixed(0);
+
+        requestAnimationFrame(loop);
+      }
+
+      // Start
+      initRocket();
+      centerOnRocket();
+      updateActiveButton();
+      requestAnimationFrame(loop);
+    </script>
+  </body>
+</html>

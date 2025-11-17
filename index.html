@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>SpaceYarik Simulator</title>
+    <title>SpaceYarik — Many Galaxies (100)</title>
     <style>
       :root {
         --bg: #000;
@@ -16,7 +16,7 @@
         margin: 0;
         background: var(--bg);
         color: var(--muted);
-        font-family: Inter, system-ui, Segoe UI, Arial;
+        font-family: Inter, system-ui, Arial;
       }
       #container {
         position: relative;
@@ -45,6 +45,7 @@
         background: var(--panel);
         padding: 8px;
         border-radius: 8px;
+        z-index: 120;
       }
       #topbar {
         position: absolute;
@@ -57,6 +58,7 @@
         flex-direction: column;
         gap: 6px;
         align-items: flex-end;
+        z-index: 110;
       }
       #settingsPanel {
         position: absolute;
@@ -65,9 +67,10 @@
         background: var(--panel);
         padding: 12px;
         border-radius: 10px;
-        width: 320px;
+        width: 360px;
         display: none;
         box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+        z-index: 130;
       }
       #infoBox {
         position: absolute;
@@ -76,8 +79,9 @@
         background: var(--panel);
         padding: 12px;
         border-radius: 10px;
-        max-width: 360px;
+        max-width: 420px;
         display: none;
+        z-index: 115;
       }
       label {
         display: block;
@@ -96,37 +100,94 @@
         border-radius: 5px;
         font-weight: 700;
       }
+      #objectList {
+        width: 100%;
+        margin-top: 8px;
+        padding: 6px;
+        border-radius: 6px;
+        border: 1px solid #222;
+        background: #071018;
+        color: #cfe6ff;
+      }
+      #searchRow {
+        display: flex;
+        gap: 6px;
+        margin-top: 8px;
+      }
+      #searchInput {
+        flex: 1;
+        padding: 6px;
+        border-radius: 6px;
+        border: 1px solid #222;
+        background: #071018;
+        color: #cfe6f;
+      }
+      #searchBtn {
+        padding: 6px 8px;
+        border-radius: 6px;
+        border: 1px solid #222;
+        background: #1a5fb4;
+        color: white;
+        cursor: pointer;
+      }
     </style>
   </head>
   <body>
     <div id="container">
       <canvas id="canvas"></canvas>
       <button id="settingsToggle">⚙ Settings</button>
-      <div id="topbar" aria-hidden="false">
+
+      <div id="topbar">
         <div>Speed: <span id="speedVal">1</span></div>
         <div style="display: flex; gap: 6px">
-          <button id="speedDown">−</button>
-          <button id="speedUp">+</button>
+          <button id="speedDown">−</button><button id="speedUp">+</button>
         </div>
         <div style="margin-top: 6px">Zoom: <span id="zoomVal">0.20</span></div>
         <div style="display: flex; gap: 6px">
-          <button id="zoomOut">−</button>
-          <button id="zoomIn">+</button>
+          <button id="zoomOut">−</button><button id="zoomIn">+</button>
         </div>
         <div class="small" style="margin-top: 8px">
           Move: drag / WASD • Speed: ↑↓ • Pause: <span class="kbd">Space</span>
         </div>
       </div>
+
       <div id="settingsPanel" role="dialog" aria-hidden="true">
         <h3 style="margin: 0 0 6px 0; color: #fff">Settings</h3>
+
+        <label
+          ><input id="toggleStars" type="checkbox" checked /> Show Stars</label
+        >
+        <label
+          ><input id="toggleUI" type="checkbox" checked /> Show Topbar &
+          Info</label
+        >
+
+        <label style="margin-top: 10px">Find Object</label>
+        <div id="searchRow">
+          <input id="searchInput" placeholder="Type name (e.g. Earth)" />
+          <button id="searchBtn">Find</button>
+        </div>
+        <select id="objectList" size="8"></select>
+
+        <hr
+          style="
+            border: none;
+            border-top: 1px solid rgba(255, 255, 255, 0.04);
+            margin: 10px 0;
+          "
+        />
+
         <label>Realism preset</label>
         <select id="realismSelect">
-          <option value="3">More realistic</option>
-          <option value="0.5" selected>Less realistic</option>
+          <option value="1">Realistic (true distances & sizes)</option>
+          <option value="0.08">Close to realistic (scaled down)</option>
+          <option value="0.5" selected>Convenient (visual)</option>
         </select>
         <div id="realismDesc" class="small">
-          Less realistic → more convenient view (closer orbits, larger planets)
+          More realistic → physically correct but tiny dots; convenient → larger
+          planets and closer orbits.
         </div>
+
         <label>Volume (placeholder)</label>
         <input
           id="volume"
@@ -141,15 +202,22 @@
           <button id="resetView">Reset View</button>
         </div>
       </div>
+
       <div id="infoBox" aria-live="polite"></div>
     </div>
+
     <script>
-      /* Full single-file solar system with settings, fixed go-to, galaxies at zoom-out */
+      /* SpaceYarik — add 100 extra galaxies (procedural copies)
+   - world units: 1 = 1 million km
+   - main galaxy (stars) remains as before; extra galaxies are gradient blobs w/ arm speckles
+*/
+
+      // Canvas + UI references
       const canvas = document.getElementById("canvas");
       const ctx = canvas.getContext("2d");
       let W = (canvas.width = innerWidth);
       let H = (canvas.height = innerHeight);
-      // UI
+
       const settingsToggle = document.getElementById("settingsToggle");
       const settingsPanel = document.getElementById("settingsPanel");
       const closeSettings = document.getElementById("closeSettings");
@@ -163,52 +231,142 @@
       const zoomIn = document.getElementById("zoomIn");
       const zoomOut = document.getElementById("zoomOut");
       const infoBox = document.getElementById("infoBox");
-      // Base constants & bodies
+
+      const toggleStarsEl = document.getElementById("toggleStars");
+      const toggleUIEl = document.getElementById("toggleUI");
+      const searchInput = document.getElementById("searchInput");
+      const searchBtn = document.getElementById("searchBtn");
+      const objectList = document.getElementById("objectList");
+
+      // Scales & units
       const SUN_RADIUS_KM = 696340;
-      const baseDistanceScale = 1;
-      const baseSizeScale = 1;
+      const baseDistanceScale = 1.0; // 1 world unit == 1 million km
+      const baseSizeScale = 1e-6; // 1 km -> 1e-6 world units
       let realism = parseFloat(realismSelect.value);
       let distanceScale = baseDistanceScale * realism;
       let sizeScale = baseSizeScale * realism;
-      // camera / world transform
-      let zoom = 0.2;
-      let offsetX = 0;
-      let offsetY = 0;
-      let isDragging = false;
-      let lastMouse = { x: 0, y: 0 };
-      // time & speed
+
+      // camera
+      let zoom; // pixels per world unit (million km)
+      let offsetX = 0,
+        offsetY = 0;
+      let isDragging = false,
+        lastMouse = { x: 0, y: 0 };
+
+      // time & control
       let lastTS = performance.now();
       let speed = 1;
       let paused = false;
-      // keyboard
       const keys = {};
-      // stars and galaxies
+
+      // toggles
+      let showStars = true;
+      let showUI = true;
+
+      const MOON_ORBIT_SCALE = 30;
+
+      // Galaxy parameters and main sun placement (sun not at galaxy center)
+      const GALAXY_CENTER_X = 0;
+      const GALAXY_CENTER_Y = 0;
+      const GALAXY_RADIUS = 2000000;
+      const CORE_RADIUS = 300000;
+      const SUN_DISTANCE_FROM_CENTER = 900000;
+      const SUN_ANGLE = Math.random() * Math.PI * 2;
+      const SUN_X = SUN_DISTANCE_FROM_CENTER * Math.cos(SUN_ANGLE);
+      const SUN_Y = SUN_DISTANCE_FROM_CENTER * Math.sin(SUN_ANGLE);
+
+      // --- main starfield (stars in our galaxy) ---
       const stars = [];
-      const STAR_FIELD_RADIUS = 100000; // radius of the circle (world units)
-      const STAR_COUNT = 30000; // how many stars you want
-
-      for (let i = 0; i < STAR_COUNT; i++) {
-        // ---- random point inside a circle ----
-        const radius = Math.sqrt(Math.random()) * STAR_FIELD_RADIUS; // uniform distribution
-        const angle = Math.random() * Math.PI * 2;
-
-        stars.push({
-          x: radius * Math.cos(angle),
-          y: radius * Math.sin(angle),
-          r: Math.random() * 3 + 0.5, // keep your star size
-        });
+      const TOTAL_STARS = 640000;
+      for (let i = 0; i < TOTAL_STARS; i++) {
+        const inCore = Math.random() < 0.15;
+        let radius, angle;
+        if (inCore) radius = CORE_RADIUS * Math.pow(Math.random(), 1 / 3);
+        else {
+          const u = Math.random();
+          const scaleRadius = (GALAXY_RADIUS - CORE_RADIUS) / 3;
+          radius = CORE_RADIUS + -scaleRadius * Math.log(1 - u);
+          if (radius > GALAXY_RADIUS) radius = GALAXY_RADIUS;
+        }
+        angle = Math.random() * Math.PI * 2;
+        if (!inCore) {
+          const arm = Math.floor(Math.random() * 4);
+          const armOffset = (arm * 2 * Math.PI) / 4;
+          const tight = 0.12 + Math.random() * 0.08;
+          angle += armOffset + tight * radius;
+        }
+        const x = GALAXY_CENTER_X + radius * Math.cos(angle);
+        const y = GALAXY_CENTER_Y + radius * Math.sin(angle);
+        const brightness = inCore
+          ? 0.9 + Math.random() * 0.1
+          : 0.3 + 0.7 * Math.exp(-(radius - CORE_RADIUS) / 40000);
+        const r = inCore
+          ? Math.random() * 2.5 + 1.5
+          : Math.random() * 1.2 + 0.2;
+        const color = inCore ? "#e0d7c8" : "#99aacd";
+        stars.push({ x, y, r, brightness, color });
       }
-      const galaxies = [];
-      for (let i = 0; i < 80; i++) {
-        galaxies.push({
-          x: (Math.random() - 0.5) * 120000,
-          y: (Math.random() - 0.5) * 120000,
-          size: Math.random() * 1800 + 400,
-          brightness: 0.05 + Math.random() * 0.3,
-          angle: Math.random() * Math.PI * 2,
-        });
+      stars.push({
+        x: SUN_X,
+        y: SUN_Y,
+        r: 3,
+        brightness: 1.0,
+        color: "#ffff00",
+        isSun: true,
+      });
+
+      // --- generate many extra galaxies (100) as "copies" with randomization ---
+      const extraGalaxies = [];
+
+      function generateExtraGalaxies(count) {
+        extraGalaxies.length = 0;
+        const minDist = 15000000; // place them reasonably far from our galaxy center
+        const maxDist = 15000000000; // maximum placement radius
+
+        for (let i = 0; i < count; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const dist =
+            minDist + Math.pow(Math.random(), 0.6) * (maxDist - minDist);
+          const gx = GALAXY_CENTER_X + Math.cos(angle) * dist;
+          const gy = GALAXY_CENTER_Y + Math.sin(angle) * dist;
+          const size = 600 + Math.random() * 4200;
+          const brightness = 0.02 + Math.random() * 0.7; // slightly less bright than before
+          const arms = 1 + Math.floor(Math.random() * 4);
+          const core = CORE_RADIUS * (0.5 + Math.random() * 1.8);
+          const tilt = Math.random() * Math.PI * 2;
+          const warm = Math.random() < 0.5;
+          const colorA = warm ? "#fff4cc" : "#e6f0ff";
+          const colorB = warm ? "#ffd8a8" : "#cfe6ff";
+          const speckles = 30 + Math.floor(Math.random() * 70);
+
+          // precompute star positions for static galaxies
+          const stars = [];
+          for (let j = 0; j < speckles; j++) {
+            const r = core + Math.random() * (size - core);
+            const a = Math.random() * Math.PI * 2 + tilt;
+            const x = gx + r * Math.cos(a);
+            const y = gy + r * Math.sin(a);
+            stars.push({ x, y });
+          }
+
+          extraGalaxies.push({
+            x: gx,
+            y: gy,
+            size,
+            brightness,
+            arms,
+            core,
+            tilt,
+            colorA,
+            colorB,
+            speckles,
+            stars, // precomputed positions
+          });
+        }
       }
-      // bodies
+      generateExtraGalaxies(100000);
+
+      // --- solar system data (distances in million km) ---
       const bodies = [
         {
           id: "sun",
@@ -224,7 +382,7 @@
           name: "Mercury",
           radius_km: 2439.7,
           distance_mkm: 57.91,
-          period_days: 88.0,
+          period_days: 88,
           color: "#9e9b98",
           type: "rocky",
           moons: [],
@@ -252,7 +410,7 @@
               id: "moon",
               name: "Moon",
               radius_km: 1737.4,
-              distance_mkm: 0.384, // actual avg distance in million km
+              distance_mkm: 0.384,
               period_days: 27.322,
               color: "#bfbfbf",
             },
@@ -453,7 +611,7 @@
         },
       ];
 
-      // initialize angles and angular speeds
+      // initialize angles & angular speeds
       for (const b of bodies) {
         b.angle = Math.random() * Math.PI * 2;
         b.angularSpeed =
@@ -471,24 +629,38 @@
         }
       }
 
+      // compute scales
       function computeScales() {
         distanceScale = baseDistanceScale * realism;
-        let candidateSize = baseSizeScale * realism;
-        const innerDistances = bodies
-          .filter((b) => b.distance_mkm > 0)
-          .map((b) => b.distance_mkm * distanceScale);
-        const minOrbit = innerDistances.length
-          ? Math.min(...innerDistances)
-          : 1;
-        const maxSunDisplay = (minOrbit * 0.3) / SUN_RADIUS_KM;
-        if (candidateSize * SUN_RADIUS_KM > minOrbit * 0.3) {
-          candidateSize = Math.min(candidateSize, maxSunDisplay);
-        }
-        candidateSize = Math.max(candidateSize, 0.00002);
-        sizeScale = candidateSize;
+        sizeScale = baseSizeScale * realism;
       }
       computeScales();
 
+      // helpers to compute world coords
+      function computePlanetWorld(p) {
+        return {
+          x: SUN_X + Math.cos(p.angle) * p.distance_mkm * distanceScale,
+          y: SUN_Y + Math.sin(p.angle) * p.distance_mkm * distanceScale,
+        };
+      }
+      function computeMoonWorld(m, parentWorld) {
+        return {
+          x:
+            parentWorld.x +
+            Math.cos(m.angle) *
+              m.distance_mkm *
+              distanceScale *
+              MOON_ORBIT_SCALE,
+          y:
+            parentWorld.y +
+            Math.sin(m.angle) *
+              m.distance_mkm *
+              distanceScale *
+              MOON_ORBIT_SCALE,
+        };
+      }
+
+      // world <-> screen
       function worldToScreen(wx, wy) {
         return {
           x: W / 2 + offsetX + wx * zoom,
@@ -502,7 +674,19 @@
         };
       }
 
-      // Interaction
+      // initial camera: center on Sun and choose zoom so inner system visible
+      function computeInitialZoomAndCenter() {
+        const earth = bodies.find((b) => b.name === "Earth");
+        const d = earth ? earth.distance_mkm * distanceScale : 150;
+        const targetPixels = Math.min(W, H) * 0.22;
+        const z = Math.max(0.00001, targetPixels / Math.max(1, d));
+        zoom = z;
+        offsetX = -SUN_X * zoom;
+        offsetY = -SUN_Y * zoom;
+      }
+      computeInitialZoomAndCenter();
+
+      // interaction: drag / wheel / keyboard
       canvas.addEventListener("mousedown", (e) => {
         isDragging = true;
         lastMouse.x = e.clientX;
@@ -521,21 +705,20 @@
       let selectedObject = null;
       canvas.addEventListener("wheel", (e) => {
         e.preventDefault();
-        const wheel = -e.deltaY * 0.0014;
-        let focalWorld =
+        const wheel = -e.deltaY * 0.0016;
+        const focalWorld =
           selectedObject && selectedObject._x !== undefined
             ? { x: selectedObject._x, y: selectedObject._y }
             : screenToWorld(e.clientX, e.clientY);
         const prevZoom = zoom;
-        zoom = Math.max(0.00001, Math.min(zoom * (1 + wheel), 8));
+        zoom = Math.max(0.00001, Math.min(12000, zoom * (1 + wheel)));
         offsetX -= focalWorld.x * (zoom - prevZoom);
         offsetY -= focalWorld.y * (zoom - prevZoom);
         updateUI();
       });
 
       window.addEventListener("keydown", (e) => {
-        const k = e.key.toLowerCase();
-        keys[k] = true;
+        keys[e.key.toLowerCase()] = true;
         if (e.key === "ArrowUp") {
           speed *= 2;
           updateUI();
@@ -554,7 +737,6 @@
         (e) => (keys[e.key.toLowerCase()] = false)
       );
 
-      // UI Controls
       speedUp.addEventListener("click", () => {
         speed *= 2;
         updateUI();
@@ -564,24 +746,26 @@
         updateUI();
       });
       zoomIn.addEventListener("click", () => {
-        zoom = Math.min(8, zoom * 1.2);
+        zoom = Math.min(10000);
         updateUI();
       });
       zoomOut.addEventListener("click", () => {
-        zoom = Math.max(0.01, zoom / 1.2);
+        zoom = Math.max(0.0000005);
         updateUI();
       });
-      settingsToggle.addEventListener("click", () => {
-        settingsPanel.style.display =
-          settingsPanel.style.display === "none" ? "block" : "none";
-      });
-      closeSettings.addEventListener("click", () => {
-        settingsPanel.style.display = "none";
-      });
+      settingsToggle.addEventListener(
+        "click",
+        () =>
+          (settingsPanel.style.display =
+            settingsPanel.style.display === "none" ? "block" : "none")
+      );
+      closeSettings.addEventListener(
+        "click",
+        () => (settingsPanel.style.display = "none")
+      );
       resetView.addEventListener("click", () => {
-        zoom = 0.2;
-        offsetX = 0;
-        offsetY = 0;
+        computeScales();
+        computeInitialZoomAndCenter();
         speed = 1;
         paused = false;
         selectedObject = null;
@@ -590,49 +774,73 @@
       });
       realismSelect.addEventListener("change", () => {
         realism = parseFloat(realismSelect.value);
+        computeScales();
+        computeInitialZoomAndCenter();
         realismDesc.textContent =
           realism === 1
-            ? "Absolutely realistic"
-            : realism === 0.75
+            ? "Absolutely realistic (tiny planets)"
+            : realism === 0.08
             ? "Close to realistic"
-            : realism === 0.5
-            ? "Medium"
-            : "Far from realistic (convenient)";
-        computeScales();
+            : "Convenient";
       });
 
-      // Click detection for Sun, planets, and moons
+      toggleStarsEl.addEventListener("change", () => {
+        showStars = toggleStarsEl.checked;
+      });
+      toggleUIEl.addEventListener("change", () => {
+        showUI = toggleUIEl.checked;
+        document.getElementById("topbar").style.display = showUI
+          ? "flex"
+          : "none";
+        infoBox.style.display = showUI ? infoBox.style.display : "none";
+      });
+
+      // click detection (uses stored _x/_y)
       let lastClick = 0;
       canvas.addEventListener("click", (e) => {
         const world = screenToWorld(e.clientX, e.clientY);
         let hit = null;
-
-        function checkBody(obj, parentX = 0, parentY = 0) {
-          const wx =
-            parentX + Math.cos(obj.angle) * obj.distance_mkm * distanceScale;
-          const wy =
-            parentY + Math.sin(obj.angle) * obj.distance_mkm * distanceScale;
-          const displayR = Math.max(1.2, obj.radius_km * sizeScale);
-          if (Math.hypot(world.x - wx, world.y - wy) <= displayR * 1.5) {
-            hit = { obj, wx, wy, parentX, parentY };
-            return true;
-          }
-          return false;
-        }
-
-        // Check Sun
-        if (checkBody(bodies[0])) {
-          // Sun
+        // sun
+        const sunRworld = bodies[0].radius_km * sizeScale;
+        const sunX = SUN_X,
+          sunY = SUN_Y;
+        if (
+          Math.hypot(world.x - sunX, world.y - sunY) <=
+          Math.max(1.2, sunRworld) * 1.6
+        ) {
+          hit = { obj: bodies[0], wx: sunX, wy: sunY };
         } else {
-          // Check all planets and their moons
+          // planets & moons
           for (const p of bodies) {
             if (p.id === "sun") continue;
-            const px = Math.cos(p.angle) * p.distance_mkm * distanceScale;
-            const py = Math.sin(p.angle) * p.distance_mkm * distanceScale;
-            if (checkBody(p)) break;
-            if (p.moons && p.moons.length) {
+            const px = p._x !== undefined ? p._x : computePlanetWorld(p).x;
+            const py = p._y !== undefined ? p._y : computePlanetWorld(p).y;
+            const pRworld = p.radius_km * sizeScale;
+            if (
+              Math.hypot(world.x - px, world.y - py) <=
+              Math.max(1.2, pRworld) * 1.6
+            ) {
+              hit = { obj: p, wx: px, wy: py };
+              break;
+            }
+            if (Array.isArray(p.moons) && p.moons.length) {
               for (const m of p.moons) {
-                if (checkBody(m, px, py)) break;
+                const mx =
+                  m._x !== undefined
+                    ? m._x
+                    : computeMoonWorld(m, { x: px, y: py }).x;
+                const my =
+                  m._y !== undefined
+                    ? m._y
+                    : computeMoonWorld(m, { x: px, y: py }).y;
+                const mRworld = m.radius_km * sizeScale;
+                if (
+                  Math.hypot(world.x - mx, world.y - my) <=
+                  Math.max(0.6, mRworld) * 1.6
+                ) {
+                  hit = { obj: m, wx: mx, wy: my, parent: p };
+                  break;
+                }
               }
               if (hit) break;
             }
@@ -640,72 +848,92 @@
         }
 
         if (hit) {
-          showInfo(hit.obj, hit.wx, hit.wy);
+          hit.obj._x = hit.wx;
+          hit.obj._y = hit.wy;
+          selectedObject = hit.obj;
+          showInfo(hit.obj, hit.wx, hit.wy, hit.parent);
         } else {
-          infoBox.style.display = "none";
           selectedObject = null;
+          infoBox.style.display = "none";
         }
 
         const now = performance.now();
-        if (now - lastClick < 350 && hit) {
+        if (now - lastClick < 350 && hit)
           goToObject(hit.obj, {
             animate: true,
-            focusPx: hit.obj.id === "sun" ? 200 : 140,
+            focusPx: hit.obj.id === "sun" ? 220 : 140,
           });
-        }
         lastClick = now;
       });
 
-      function showInfo(obj, worldX, worldY) {
-        selectedObject = { ...obj, _x: worldX, _y: worldY };
-        infoBox.style.display = "block";
-        const isMoon = obj.distance_mkm < 10; // rough heuristic
-        const parent = isMoon
-          ? "Moon of " +
-            (bodies.find((p) => p.moons?.includes(obj))?.name || "unknown")
-          : "";
+      function showInfo(obj, wx, wy, parentCandidate) {
+        let parentName = "";
+        if (parentCandidate && parentCandidate.name)
+          parentName = parentCandidate.name;
+        else {
+          for (const p of bodies) {
+            if (Array.isArray(p.moons) && p.moons.includes(obj)) {
+              parentName = p.name;
+              break;
+            }
+          }
+        }
+        infoBox.style.display = showUI ? "block" : "none";
+        const isMoon = parentName !== "";
         const moonsCount = Array.isArray(obj.moons) ? obj.moons.length : 0;
+        const distText = obj.distance_mkm
+          ? `${obj.distance_mkm.toFixed(6)} million km`
+          : isMoon
+          ? "— (moon)"
+          : "0";
         infoBox.innerHTML = `
-                <div style="font-weight:700;color:#fff">${obj.name} ${
-          parent ? `<span class="small">(${parent})</span>` : ""
+    <div style="font-weight:700;color:#fff">${obj.name} ${
+          isMoon ? `<span class="small">(moon of ${parentName})</span>` : ""
         }</div>
-                <div class="small">Type: ${obj.type || "—"}</div>
-                <div class="small">Radius: ${numberWithCommas(
-                  Math.round(obj.radius_km)
-                )} km</div>
-                <div class="small">Distance from ${
-                  isMoon ? "parent" : "Sun"
-                }: ${obj.distance_mkm.toFixed(3)} million km</div>
-                <div class="small">Orbital period: ${
-                  obj.period_days ? obj.period_days.toFixed(2) + " days" : "—"
-                }</div>
-                <div class="small">Moons: ${moonsCount}</div>
-                <div style="margin-top:8px"><button id="goBtn">Go to ${
-                  obj.id === "sun" ? "Sun" : obj.name
-                }</button></div>
-              `;
-        document.getElementById("goBtn").addEventListener("click", () =>
+    <div class="small">Type: ${obj.type || "—"}</div>
+    <div class="small">Radius: ${Math.round(
+      obj.radius_km
+    ).toLocaleString()} km</div>
+    <div class="small">Distance from ${
+      isMoon ? "parent" : "Sun"
+    }: ${distText}</div>
+    <div class="small">Orbital period: ${
+      obj.period_days ? obj.period_days.toFixed(2) + " days" : "—"
+    }</div>
+    <div class="small">Moons: ${moonsCount}</div>
+    <div style="margin-top:8px"><button id="goBtn">Go to ${
+      obj.id === "sun" ? "Sun" : obj.name
+    }</button></div>
+  `;
+        document.getElementById("goBtn").onclick = () =>
           goToObject(obj, {
             animate: true,
-            focusPx: obj.id === "sun" ? 200 : 180,
-          })
-        );
+            focusPx: obj.id === "sun" ? 220 : 180,
+          });
       }
 
+      // camera go-to
       let goAnim = null;
       function goToObject(obj, { animate = true, focusPx = 120 } = {}) {
         const wx =
-          obj._x ?? Math.cos(obj.angle) * obj.distance_mkm * distanceScale;
+          obj._x !== undefined
+            ? obj._x
+            : obj.id === "sun"
+            ? SUN_X
+            : computePlanetWorld(obj).x;
         const wy =
-          obj._y ?? Math.sin(obj.angle) * obj.distance_mkm * distanceScale;
-        const displayRadiusWorld = Math.max(1.2, obj.radius_km * sizeScale);
+          obj._y !== undefined
+            ? obj._y
+            : obj.id === "sun"
+            ? SUN_Y
+            : computePlanetWorld(obj).y;
+        const displayRworld = Math.max(1e-9, obj.radius_km * sizeScale);
         const desiredZoom = Math.min(
-          8,
-          Math.max(0.01, focusPx / Math.max(1, displayRadiusWorld))
+          12000,
+          Math.max(0.00001, focusPx / Math.max(1e-9, displayRworld))
         );
         const targetOx = -wx * desiredZoom;
         const targetOy = -wy * desiredZoom;
-
         if (!animate) {
           zoom = desiredZoom;
           offsetX = targetOx;
@@ -713,13 +941,11 @@
           updateUI();
           return;
         }
-
         const start = { z: zoom, ox: offsetX, oy: offsetY };
         const end = { z: desiredZoom, ox: targetOx, oy: targetOy };
         const dur = 700;
         const t0 = performance.now();
         if (goAnim) cancelAnimationFrame(goAnim);
-
         function step(t) {
           const p = Math.min(1, (t - t0) / dur);
           const ease = p < 0.5 ? 2 * p * p : -1 + (4 - 2 * p) * p;
@@ -733,10 +959,167 @@
         goAnim = requestAnimationFrame(step);
       }
 
-      function numberWithCommas(x) {
-        return x.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+      // build object index
+      function buildObjectIndex() {
+        const list = [];
+        list.push({ display: "Sun", ref: bodies[0], kind: "sun" });
+        for (const p of bodies) {
+          if (p.id === "sun") continue;
+          list.push({ display: p.name, ref: p, kind: "planet" });
+          if (Array.isArray(p.moons) && p.moons.length)
+            for (const m of p.moons)
+              list.push({
+                display: `${m.name} (moon of ${p.name})`,
+                ref: m,
+                parent: p,
+                kind: "moon",
+              });
+        }
+        return list;
+      }
+      let objectIndex = buildObjectIndex();
+      function populateObjectList() {
+        objectList.innerHTML = "";
+        objectIndex = buildObjectIndex();
+        for (const it of objectIndex) {
+          const opt = document.createElement("option");
+          opt.value = it.display;
+          opt.textContent = it.display;
+          objectList.appendChild(opt);
+        }
+      }
+      populateObjectList();
+
+      searchBtn.addEventListener("click", () =>
+        findObjectByName(searchInput.value)
+      );
+      searchInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") findObjectByName(searchInput.value);
+      });
+      objectList.addEventListener("dblclick", () => {
+        const name = objectList.value;
+        findObjectByName(name);
+      });
+      objectList.addEventListener(
+        "change",
+        () => (searchInput.value = objectList.value)
+      );
+
+      function findObjectByName(name) {
+        if (!name) return;
+        const it =
+          objectIndex.find(
+            (o) => o.display.toLowerCase() === name.toLowerCase()
+          ) ||
+          objectIndex.find((o) =>
+            o.display.toLowerCase().includes(name.toLowerCase())
+          ) ||
+          objectIndex.find(
+            (o) => o.ref.name && o.ref.name.toLowerCase() === name.toLowerCase()
+          );
+        if (!it) {
+          alert("Object not found: " + name);
+          return;
+        }
+        const ref = it.ref;
+        if (it.kind === "sun") {
+          ref._x = SUN_X;
+          ref._y = SUN_Y;
+          selectedObject = ref;
+          showInfo(ref, ref._x, ref._y);
+          goToObject(ref, { animate: true, focusPx: 220 });
+          return;
+        }
+        if (it.kind === "planet") {
+          const pwr = computePlanetWorld(ref);
+          ref._x = pwr.x;
+          ref._y = pwr.y;
+          selectedObject = ref;
+          showInfo(ref, ref._x, ref._y);
+          goToObject(ref, { animate: true, focusPx: 180 });
+          return;
+        }
+        if (it.kind === "moon") {
+          const parent = it.parent;
+          const pwr = computePlanetWorld(parent);
+          const mwr = computeMoonWorld(ref, pwr);
+          ref._x = mwr.x;
+          ref._y = mwr.y;
+          selectedObject = ref;
+          showInfo(ref, ref._x, ref._y, parent);
+          goToObject(ref, { animate: true, focusPx: 140 });
+          return;
+        }
       }
 
+      // draw extra galaxy (gradient + arm speckles)
+      function drawGalaxy(g) {
+        // screen center
+        const sc = worldToScreen(g.x, g.y);
+        // skip off-screen heavy drawing quickly
+        if (sc.x < -2000 || sc.x > W + 2000 || sc.y < -2000 || sc.y > H + 2000)
+          return;
+
+        // radial gradient core -> outskirts
+        const radiusPx = Math.max(80, g.size * (0.00015 + 0.00000004 * zoom)); // scaled so gradients appear at different zooms
+        const grad = ctx.createRadialGradient(
+          sc.x,
+          sc.y,
+          0,
+          sc.x,
+          sc.y,
+          radiusPx
+        );
+        const alpha = Math.min(0.95, 0.08 + g.brightness * 0.6);
+        grad.addColorStop(0, hexToRgba(g.colorA, Math.min(1, alpha + 0.6)));
+        grad.addColorStop(0.18, hexToRgba(g.colorB, alpha * 0.9));
+        grad.addColorStop(0.45, `rgba(180,195,220,${alpha * 0.25})`);
+        grad.addColorStop(1, "rgba(20,20,30,0)");
+        ctx.globalCompositeOperation = "lighter";
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(sc.x, sc.y, radiusPx, 0, Math.PI * 2);
+        ctx.fill();
+
+        // add a few spiral arm speckles for visual variety
+        const armCount = g.arms;
+        const speckles = Math.max(
+          8,
+          Math.floor(g.speckles * (0.3 + Math.min(1, 0.8 - zoom * 0.6)))
+        );
+        ctx.fillStyle = hexToRgba(g.colorA, 0.9 * g.brightness);
+        for (let a = 0; a < armCount; a++) {
+          const armOffset = (a * 2 * Math.PI) / armCount + g.tilt;
+          for (let s = 0; s < speckles; s++) {
+            // radius along arm (0..1)
+            const t = Math.pow(Math.random(), 0.7);
+            const armTight = 0.001 + 0.0007 * (1 + Math.random() * 2); // tightness scales with galaxy size slightly
+            const r = radiusPx * (0.2 + t * 1.6);
+            const ang = armOffset + armTight * (t * g.size);
+            const jitter = (Math.random() - 0.5) * 0.4 * r;
+            const sx = sc.x + (r + jitter) * Math.cos(ang);
+            const sy = sc.y + (r + jitter) * Math.sin(ang);
+            const ps = Math.max(0.6, (1.6 - t) * (1 + Math.random() * 0.8));
+            ctx.beginPath();
+            ctx.arc(sx, sy, ps, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        ctx.globalCompositeOperation = "source-over";
+      }
+
+      // small helper: hex color to rgba string with alpha
+      function hexToRgba(hex, alpha) {
+        // simple hex parser: #rrggbb
+        const c = hex.replace("#", "");
+        const r = parseInt(c.substring(0, 2), 16);
+        const g = parseInt(c.substring(2, 4), 16);
+        const b = parseInt(c.substring(4, 6), 16);
+        return `rgba(${r},${g},${b},${alpha})`;
+      }
+
+      // draw loop
       function draw() {
         const now = performance.now();
         const dt = Math.min(0.06, (now - lastTS) / 1000);
@@ -746,14 +1129,13 @@
           const secFactor = dt * speed;
           for (const b of bodies) {
             if (b.angularSpeed) b.angle += b.angularSpeed * secFactor;
-            if (b.moons) {
-              for (const m of b.moons) {
+            if (Array.isArray(b.moons))
+              for (const m of b.moons)
                 if (m.angularSpeed) m.angle += m.angularSpeed * secFactor;
-              }
-            }
           }
         }
 
+        // camera WASD
         const camSpeed = 1200 * dt * (1 / Math.max(0.05, zoom));
         if (keys["w"]) offsetY += camSpeed;
         if (keys["s"]) offsetY -= camSpeed;
@@ -762,113 +1144,81 @@
 
         ctx.clearRect(0, 0, W, H);
 
-        // ---- GALAXIES (now drawn AFTER stars, bigger & brighter) ----
-        if (zoom < 0.01) {
+        // when zoomed very far out, draw extra galaxies first (background)
+        if (zoom < 0.02) {
+          for (const g of extraGalaxies) {
+            drawGalaxy(g);
+          }
+        }
+
+        // draw main galaxy starfield (dense local galaxy)
+        if (showStars) {
           ctx.save();
-
-          // increase base size and brightness when zoomed out
-          const galaxyScale = 1.8 + (0.045 - zoom) * 30; // bigger the farther out you are
-          const galaxyAlpha = 0.6 + (0.045 - zoom) * 10; // brighter when far
-
-          for (const g of galaxies) {
-            const sc = worldToScreen(g.x * 0.6, g.y * 0.6);
-            const maxR = g.size * galaxyScale; // larger radius
-
-            const grad = ctx.createRadialGradient(
-              sc.x,
-              sc.y,
-              0,
-              sc.x,
-              sc.y,
-              maxR
-            );
-            grad.addColorStop(
-              0,
-              `rgba(255,255,255,${Math.min(0.9, galaxyAlpha)})`
-            );
-            grad.addColorStop(0.35, `rgba(200,220,255,${galaxyAlpha * 0.35})`);
-            grad.addColorStop(1, `rgba(30,30,40,0)`);
-            ctx.fillStyle = grad;
+          for (const s of stars) {
+            const sc = worldToScreen(s.x, s.y);
+            if (sc.x < -50 || sc.x > W + 50 || sc.y < -50 || sc.y > H + 50)
+              continue;
+            ctx.globalAlpha =
+              Math.min(1, 0.6 + s.r / 1.5) * (s.brightness || 1);
+            ctx.fillStyle = s.color || "#fff";
             ctx.beginPath();
-            ctx.arc(sc.x, sc.y, maxR, 0, Math.PI * 2);
+            ctx.arc(sc.x, sc.y, s.r, 0, Math.PI * 2);
             ctx.fill();
           }
+          ctx.globalAlpha = 1;
           ctx.restore();
         }
 
-        // Stars
-        ctx.save();
-        ctx.fillStyle = "#ffffff";
-        for (const s of stars) {
-          const sc = worldToScreen(s.x, s.y);
-          if (sc.x < -50 || sc.x > W + 50 || sc.y < -50 || sc.y > H + 50)
-            continue;
-          ctx.globalAlpha = Math.min(1, 0.6 + s.r / 1.5);
-          ctx.beginPath();
-          ctx.arc(sc.x, sc.y, s.r, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        ctx.globalAlpha = 1;
-        ctx.restore();
-
-        // Sun
-        const sunDisplay = Math.max(2, SUN_RADIUS_KM * sizeScale);
-        const sunScreen = worldToScreen(0, 0);
+        // draw sun (at SUN_X,SUN_Y)
+        const sunRworld = bodies[0].radius_km * sizeScale;
+        const sunScreen = worldToScreen(SUN_X, SUN_Y);
+        bodies[0]._x = SUN_X;
+        bodies[0]._y = SUN_Y;
+        const sunPixel = Math.max(1.0, sunRworld * zoom);
         ctx.beginPath();
         ctx.fillStyle = bodies[0].color;
-        ctx.arc(sunScreen.x, sunScreen.y, sunDisplay * zoom, 0, Math.PI * 2);
+        ctx.arc(sunScreen.x, sunScreen.y, sunPixel, 0, Math.PI * 2);
         ctx.fill();
 
-        // Planets and moons
+        // planets & moons
         for (const p of bodies) {
           if (p.id === "sun") continue;
-          const px = Math.cos(p.angle) * p.distance_mkm * distanceScale;
-          const py = Math.sin(p.angle) * p.distance_mkm * distanceScale;
-          p._x = px;
-          p._y = py;
+          const pw = computePlanetWorld(p);
+          p._x = pw.x;
+          p._y = pw.y;
+          const posScreen = worldToScreen(pw.x, pw.y);
 
-          // Orbit
-          const posScreen = worldToScreen(px, py);
-          const orbitRadiusScreen = Math.hypot(
+          // orbit ring
+          const orbitR = Math.hypot(
             posScreen.x - sunScreen.x,
             posScreen.y - sunScreen.y
           );
           ctx.beginPath();
-          ctx.strokeStyle = "rgba(255,255,255,0.2)";
+          ctx.strokeStyle = "rgba(255,255,255,0.12)";
           ctx.lineWidth = 1;
-          ctx.arc(sunScreen.x, sunScreen.y, orbitRadiusScreen, 0, Math.PI * 2);
+          ctx.arc(sunScreen.x, sunScreen.y, orbitR, 0, Math.PI * 2);
           ctx.stroke();
 
-          // Planet
-          const displayR = Math.max(1.2, p.radius_km * sizeScale);
+          // planet
+          const pRworld = Math.max(0.000001, p.radius_km * sizeScale);
+          const pPixel = Math.max(0.6, pRworld * zoom);
           ctx.beginPath();
           ctx.fillStyle = p.color || "#bbb";
-          ctx.arc(posScreen.x, posScreen.y, displayR * zoom, 0, Math.PI * 2);
+          ctx.arc(posScreen.x, posScreen.y, pPixel, 0, Math.PI * 2);
           ctx.fill();
 
-          // Moons (scaled closer)
-          if (p.moons && p.moons.length) {
+          // moons
+          if (Array.isArray(p.moons) && p.moons.length) {
             for (const m of p.moons) {
-              const moonOrbitScale = 30; // reduced from 140
-              const mx =
-                px +
-                Math.cos(m.angle) *
-                  m.distance_mkm *
-                  distanceScale *
-                  moonOrbitScale;
-              const my =
-                py +
-                Math.sin(m.angle) *
-                  m.distance_mkm *
-                  distanceScale *
-                  moonOrbitScale;
-              m._x = mx;
-              m._y = my;
-              const mR = Math.max(0.7, m.radius_km * sizeScale);
-              const ms = worldToScreen(mx, my);
+              const mwr = computeMoonWorld(m, pw);
+              m._x = mwr.x;
+              m._y = mwr.y;
+              const ms = worldToScreen(mwr.x, mwr.y);
+              const mRworld = Math.max(0.0000005, m.radius_km * sizeScale);
+              const mPixel = Math.max(0.4, mRworld * zoom);
               ctx.beginPath();
               ctx.fillStyle = m.color || "#ddd";
-              ctx.arc(ms.x, ms.y, mR * zoom, 0, Math.PI * 2);
+              ctx.arc(ms.x, ms.y, mPixel, 0, Math.PI * 2);
               ctx.fill();
             }
           }
@@ -880,19 +1230,40 @@
 
       function updateUI() {
         speedValEl.textContent = speed.toFixed(2);
-        zoomValEl.textContent = zoom.toFixed(2);
+        zoomValEl.textContent = zoom.toFixed(3);
       }
 
+      // resize handling
       window.addEventListener("resize", () => {
         W = canvas.width = innerWidth;
         H = canvas.height = innerHeight;
+        computeInitialZoomAndCenter();
+        populateObjectList();
       });
 
+      // object list
+      function populateObjectList() {
+        objectList.innerHTML = "";
+        const list = buildObjectIndex();
+        for (const it of list) {
+          const opt = document.createElement("option");
+          opt.value = it.display;
+          opt.textContent = it.display;
+          objectList.appendChild(opt);
+        }
+      }
+      populateObjectList();
+
+      // start
       lastTS = performance.now();
       requestAnimationFrame(draw);
 
       console.log(
-        "SpaceYarik Simulator Enhanced: Sun & moons clickable, moon orbits fixed (×30 scale)."
+        "SpaceYarik: generated",
+        extraGalaxies.length,
+        "extra galaxies; Sun at",
+        SUN_X.toFixed(1),
+        SUN_Y.toFixed(1)
       );
     </script>
   </body>

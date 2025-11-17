@@ -27,6 +27,7 @@
         display: block;
         width: 100%;
         height: 100%;
+        touch-action: none;
       }
       button,
       select,
@@ -120,7 +121,7 @@
         border-radius: 6px;
         border: 1px solid #222;
         background: #071018;
-        color: "#cfe6f";
+        color: #cfe6ff;
       }
       #searchBtn {
         padding: 6px 8px;
@@ -130,39 +131,79 @@
         color: white;
         cursor: pointer;
       }
+
+      /* mobile helper UI (small zoom/pan buttons) */
+      #mobileControls {
+        position: absolute;
+        right: 12px;
+        bottom: 12px;
+        display: none;
+        gap: 8px;
+        z-index: 140;
+      }
+      .mctl {
+        background: rgba(0, 0, 0, 0.45);
+        border: 1px solid rgba(255, 255, 255, 0.04);
+        color: var(--muted);
+        padding: 8px;
+        border-radius: 8px;
+      }
+
+      @media (max-width: 900px) {
+        #settingsPanel {
+          width: calc(100% - 24px);
+          left: 12px;
+          top: 60px;
+        }
+        #mobileControls {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+        }
+        #topbar {
+          display: none;
+        }
+      }
     </style>
   </head>
   <body>
     <div id="container">
-      <canvas id="canvas"></canvas>
+      <canvas id="canvas" aria-label="Space viewport"></canvas>
       <button id="settingsToggle">⚙ Settings</button>
 
-      <div id="topbar">
-        <div>Speed: <span id="speedVal">1</span></div>
+      <div id="topbar" aria-hidden="false">
+        <div>
+          <span id="lblSpeed">Speed:</span> <span id="speedVal">1</span>
+        </div>
         <div style="display: flex; gap: 6px">
           <button id="speedDown">−</button><button id="speedUp">+</button>
         </div>
-        <div style="margin-top: 6px">Zoom: <span id="zoomVal">0.20</span></div>
+        <div style="margin-top: 6px">
+          <span id="lblZoom">Zoom:</span> <span id="zoomVal">0.20</span>
+        </div>
         <div style="display: flex; gap: 6px">
           <button id="zoomOut">−</button><button id="zoomIn">+</button>
         </div>
-        <div class="small" style="margin-top: 8px">
+        <div class="small" style="margin-top: 8px" id="helpText">
           Move: drag / WASD • Speed: ↑↓ • Pause: <span class="kbd">Space</span>
         </div>
       </div>
 
       <div id="settingsPanel" role="dialog" aria-hidden="true">
-        <h3 style="margin: 0 0 6px 0; color: #fff">Settings</h3>
+        <h3 id="settingsTitle" style="margin: 0 0 6px 0; color: #fff">
+          Settings
+        </h3>
 
         <label
-          ><input id="toggleStars" type="checkbox" checked /> Show Stars</label
+          ><input id="toggleStars" type="checkbox" checked />
+          <span id="lblShowStars">Show Stars</span></label
         >
         <label
-          ><input id="toggleUI" type="checkbox" checked /> Show Topbar &
-          Info</label
+          ><input id="toggleUI" type="checkbox" checked />
+          <span id="lblShowUI">Show Topbar & Info</span></label
         >
 
-        <label style="margin-top: 10px">Find Object</label>
+        <label style="margin-top: 10px" id="lblFind">Find Object</label>
         <div id="searchRow">
           <input id="searchInput" placeholder="Type name (e.g. Earth)" />
           <button id="searchBtn">Find</button>
@@ -177,7 +218,7 @@
           "
         />
 
-        <label>Realism preset</label>
+        <label id="lblRealism">Realism preset</label>
         <select id="realismSelect">
           <option value="1">Realistic</option>
         </select>
@@ -186,7 +227,7 @@
           planets and closer orbits.
         </div>
 
-        <label>Volume (placeholder)</label>
+        <label id="lblVolume">Volume (placeholder)</label>
         <input
           id="volume"
           type="range"
@@ -198,19 +239,109 @@
         <div style="margin-top: 10px; display: flex; gap: 8px">
           <button id="closeSettings">Close</button>
           <button id="resetView">Reset View</button>
+          <select id="langSelect" style="margin-left: auto">
+            <option value="en">English</option>
+            <option value="ru">Русский</option>
+          </select>
         </div>
       </div>
 
       <div id="infoBox" aria-live="polite"></div>
+
+      <div id="mobileControls">
+        <button class="mctl" id="mZoomIn">＋</button>
+        <button class="mctl" id="mZoomOut">－</button>
+        <button class="mctl" id="mCenter">◎</button>
+      </div>
     </div>
 
     <script>
-      /* SpaceYarik — add 100 extra galaxies (procedural copies)
-   - world units: 1 = 1 million km
-   - main galaxy (stars) remains as before; extra galaxies are gradient blobs w/ arm speckles
-*/
+      /************************************************************************
+       * SpaceYarik — modified with:
+       * - language switching (en/ru)
+       * - pinch-to-zoom & touch pan (single and two finger)
+       * - arrow-key zoom fix (Left/Right)
+       * - mobile controls visible on small screens
+       ************************************************************************/
 
-      // Canvas + UI references
+      // ====== i18n ======
+      const I18N = {
+        en: {
+          settingsTitle: "Settings",
+          lblShowStars: "Show Stars",
+          lblShowUI: "Show Topbar & Info",
+          lblFind: "Find Object",
+          lblRealism: "Realism preset",
+          lblVolume: "Volume (placeholder)",
+          lblSpeed: "Speed:",
+          lblZoom: "Zoom:",
+          helpText: "Move: drag / WASD • Speed: ↑↓ • Pause:",
+          btnFind: "Find",
+          btnClose: "Close",
+          btnReset: "Reset View",
+          goTo: "Go to",
+          type: "Type",
+          radius: "Radius",
+          distanceFrom: "Distance from",
+          orbitalPeriod: "Orbital period",
+          moons: "Moons",
+          notFoundAlert: "Object not found:",
+          sunLabel: "Sun",
+        },
+        ru: {
+          settingsTitle: "Настройки",
+          lblShowStars: "Показывать звезды",
+          lblShowUI: "Панель сверху и инфо",
+          lblFind: "Найти объект",
+          lblRealism: "Пресет реализма",
+          lblVolume: "Громкость (заглушка)",
+          lblSpeed: "Скорость:",
+          lblZoom: "Масштаб:",
+          helpText: "Перемещение: тащить / WASD • Скорость: ↑↓ • Пауза:",
+          btnFind: "Найти",
+          btnClose: "Закрыть",
+          btnReset: "Сброс вида",
+          goTo: "Перейти к",
+          type: "Тип",
+          radius: "Радиус",
+          distanceFrom: "Расстояние от",
+          orbitalPeriod: "Орбитальный период",
+          moons: "Лун",
+          notFoundAlert: "Объект не найден:",
+          sunLabel: "Солнце",
+        },
+      };
+
+      let LANG = "en";
+      function setLang(l) {
+        LANG = l;
+        const t = I18N[LANG] || I18N.en;
+        document.getElementById("settingsTitle").textContent = t.settingsTitle;
+        document.getElementById("lblShowStars").textContent = t.lblShowStars;
+        document.getElementById("lblShowUI").textContent = t.lblShowUI;
+        document.getElementById("lblFind").textContent = t.lblFind;
+        document.getElementById("lblRealism").textContent = t.lblRealism;
+        document.getElementById("lblVolume").textContent = t.lblVolume;
+        document.getElementById("lblSpeed").textContent = t.lblSpeed;
+        document.getElementById("lblZoom").textContent = t.lblZoom;
+        document.getElementById(
+          "helpText"
+        ).innerHTML = `${t.helpText} <span class="kbd">Space</span>`;
+        document.getElementById("searchBtn").textContent = t.btnFind;
+        document.getElementById("closeSettings").textContent = t.btnClose;
+        document.getElementById("resetView").textContent = t.btnReset;
+        // update info box if visible
+        if (selectedObject) {
+          showInfo(
+            selectedObject,
+            selectedObject._x,
+            selectedObject._y,
+            selectedObject._parent
+          );
+        }
+      }
+
+      // ====== Canvas and UI refs ======
       const canvas = document.getElementById("canvas");
       const ctx = canvas.getContext("2d");
       let W = (canvas.width = innerWidth);
@@ -235,11 +366,17 @@
       const searchInput = document.getElementById("searchInput");
       const searchBtn = document.getElementById("searchBtn");
       const objectList = document.getElementById("objectList");
-      let realism = parseFloat(realismSelect.value);
+      const langSelect = document.getElementById("langSelect");
+
+      const mobileControls = document.getElementById("mobileControls");
+      const mZoomIn = document.getElementById("mZoomIn");
+      const mZoomOut = document.getElementById("mZoomOut");
+      const mCenter = document.getElementById("mCenter");
+
+      let realism = parseFloat(realismSelect.value || 1);
 
       // Scales & unit
-      // const SUN_RADIUS_KM = 696340;
-      const SUN_RADIUS_KM = 200000;
+      const SUN_RADIUS_KM = 200000; // visual approximation
       const baseDistanceScale = 1; // 1 world unit == 1 million km
       const baseSizeScale = 1e-4; // 1 km -> 1e-4 world units
       let distanceScale = baseDistanceScale * realism;
@@ -251,6 +388,11 @@
         offsetY = 0;
       let isDragging = false,
         lastMouse = { x: 0, y: 0 };
+
+      // touch pinch
+      let ongoingTouches = [];
+      let lastPinchDist = null;
+      let lastPinchCenter = null;
 
       // time & control
       let lastTS = performance.now();
@@ -276,7 +418,7 @@
 
       // --- main starfield (stars in our galaxy) ---
       const stars = [];
-      const TOTAL_STARS = 640000;
+      const TOTAL_STARS = 8000; // reduced locally for performance
       for (let i = 0; i < TOTAL_STARS; i++) {
         const inCore = Math.random() < 0.15;
         let radius, angle;
@@ -316,12 +458,10 @@
 
       // --- generate many extra galaxies (100) as "copies" with randomization ---
       const extraGalaxies = [];
-
       function generateExtraGalaxies(count) {
         extraGalaxies.length = 0;
-        const minDist = 15000000; // place them reasonably far from our galaxy center
-        const maxDist = 15000000000; // maximum placement radius
-
+        const minDist = 15_000_000; // far from our galaxy center
+        const maxDist = 15_000_000_000; // max radius
         for (let i = 0; i < count; i++) {
           const angle = Math.random() * Math.PI * 2;
           const dist =
@@ -329,7 +469,7 @@
           const gx = GALAXY_CENTER_X + Math.cos(angle) * dist;
           const gy = GALAXY_CENTER_Y + Math.sin(angle) * dist;
           const size = 600 + Math.random() * 4200;
-          const brightness = 0.02 + Math.random() * 0.7; // slightly less bright than before
+          const brightness = 0.02 + Math.random() * 0.7;
           const arms = 1 + Math.floor(Math.random() * 4);
           const core = CORE_RADIUS * (0.5 + Math.random() * 1.8);
           const tilt = Math.random() * Math.PI * 2;
@@ -337,17 +477,15 @@
           const colorA = warm ? "#fff4cc" : "#e6f0ff";
           const colorB = warm ? "#ffd8a8" : "#cfe6ff";
           const speckles = 30 + Math.floor(Math.random() * 70);
-
-          // precompute star positions for static galaxies
-          const stars = [];
+          // precompute speckles (sparse)
+          const starsPositions = [];
           for (let j = 0; j < speckles; j++) {
             const r = core + Math.random() * (size - core);
             const a = Math.random() * Math.PI * 2 + tilt;
             const x = gx + r * Math.cos(a);
             const y = gy + r * Math.sin(a);
-            stars.push({ x, y });
+            starsPositions.push({ x, y });
           }
-
           extraGalaxies.push({
             x: gx,
             y: gy,
@@ -359,7 +497,7 @@
             colorA,
             colorB,
             speckles,
-            stars, // precomputed positions
+            stars: starsPositions,
           });
         }
       }
@@ -624,6 +762,7 @@
               m.period_days && m.period_days !== 0
                 ? (2 * Math.PI) / (m.period_days * 86400)
                 : 0;
+            m._parentId = b.id;
           }
         }
       }
@@ -678,14 +817,19 @@
         const earth = bodies.find((b) => b.name === "Earth");
         const d = earth ? earth.distance_mkm * distanceScale : 150;
         const targetPixels = Math.min(W, H) * 0.22;
-        const z = Math.max(0.00001, targetPixels / Math.max(1, d));
+        const z = Math.max(0.0000001, targetPixels / Math.max(1, d));
         zoom = z;
         offsetX = -SUN_X * zoom;
         offsetY = -SUN_Y * zoom;
       }
       computeInitialZoomAndCenter();
 
-      // interaction: drag / wheel / keyboard
+      // clamp helper
+      function clampZoom(z) {
+        return Math.max(0.0000000001, Math.min(12000, z));
+      }
+
+      // interaction: mouse drag
       canvas.addEventListener("mousedown", (e) => {
         isDragging = true;
         lastMouse.x = e.clientX;
@@ -701,99 +845,131 @@
       });
       window.addEventListener("mouseup", () => (isDragging = false));
 
-      let selectedObject = null;
+      // touch helpers
+      function getTouchById(id) {
+        return ongoingTouches.find((t) => t.identifier === id);
+      }
+      function copyTouch(t) {
+        return { identifier: t.identifier, x: t.clientX, y: t.clientY };
+      }
+
+      canvas.addEventListener(
+        "touchstart",
+        (ev) => {
+          ev.preventDefault();
+          for (const t of Array.from(ev.changedTouches)) {
+            ongoingTouches.push(copyTouch(t));
+          }
+          if (ongoingTouches.length === 2) {
+            lastPinchDist = distanceBetween(
+              ongoingTouches[0],
+              ongoingTouches[1]
+            );
+            lastPinchCenter = centerBetween(
+              ongoingTouches[0],
+              ongoingTouches[1]
+            );
+          }
+        },
+        { passive: false }
+      );
+
+      canvas.addEventListener(
+        "touchmove",
+        (ev) => {
+          ev.preventDefault();
+          for (const t of Array.from(ev.changedTouches)) {
+            const idx = ongoingTouches.findIndex(
+              (o) => o.identifier === t.identifier
+            );
+            if (idx >= 0) ongoingTouches[idx] = copyTouch(t);
+          }
+          if (ongoingTouches.length === 1) {
+            // single-finger pan
+            const t = ongoingTouches[0];
+            if (t.prevX !== undefined) {
+              offsetX += t.x - t.prevX;
+              offsetY += t.y - t.prevY;
+            }
+            ongoingTouches[0].prevX = ongoingTouches[0].x;
+            ongoingTouches[0].prevY = ongoingTouches[0].y;
+          } else if (ongoingTouches.length === 2) {
+            // pinch zoom + two-finger pan
+            const a = ongoingTouches[0],
+              b = ongoingTouches[1];
+            const dist = distanceBetween(a, b);
+            const center = centerBetween(a, b);
+            if (lastPinchDist !== null) {
+              const ratio = dist / lastPinchDist;
+              // focal world = screenToWorld(center)
+              const focal = screenToWorld(center.x, center.y);
+              const prevZoom = zoom;
+              zoom = clampZoom(zoom * ratio);
+              // adjust offsets so focal stays at center
+              offsetX -= focal.x * (zoom - prevZoom);
+              offsetY -= focal.y * (zoom - prevZoom);
+            }
+            if (lastPinchCenter) {
+              // pan based on center movement
+              offsetX += center.x - lastPinchCenter.x;
+              offsetY += center.y - lastPinchCenter.y;
+            }
+            lastPinchDist = dist;
+            lastPinchCenter = center;
+          }
+        },
+        { passive: false }
+      );
+
+      canvas.addEventListener(
+        "touchend",
+        (ev) => {
+          ev.preventDefault();
+          for (const t of Array.from(ev.changedTouches)) {
+            const idx = ongoingTouches.findIndex(
+              (o) => o.identifier === t.identifier
+            );
+            if (idx >= 0) ongoingTouches.splice(idx, 1);
+          }
+          if (ongoingTouches.length < 2) {
+            lastPinchDist = null;
+            lastPinchCenter = null;
+          }
+          ongoingTouches.forEach((t) => {
+            delete t.prevX;
+            delete t.prevY;
+          });
+        },
+        { passive: false }
+      );
+
+      function distanceBetween(a, b) {
+        return Math.hypot(a.x - b.x, a.y - b.y);
+      }
+      function centerBetween(a, b) {
+        return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      }
+
+      // mouse wheel zoom (keeps focal point)
       canvas.addEventListener("wheel", (e) => {
         e.preventDefault();
         const wheel = -e.deltaY * 0.0016;
-        const focalWorld =
-          selectedObject && selectedObject._x !== undefined
-            ? { x: selectedObject._x, y: selectedObject._y }
-            : screenToWorld(e.clientX, e.clientY);
+        const focalWorld = screenToWorld(e.clientX, e.clientY);
         const prevZoom = zoom;
-        zoom = Math.max(0.000001, Math.min(20000000, zoom * (1 + wheel)));
+        // apply exponential zoom factor for smoother feel
+        const factor = 1 + wheel;
+        zoom = clampZoom(zoom * factor);
         offsetX -= focalWorld.x * (zoom - prevZoom);
         offsetY -= focalWorld.y * (zoom - prevZoom);
         updateUI();
       });
 
-      window.addEventListener("keydown", (e) => {
-        keys[e.key.toLowerCase()] = true;
-        if (e.key === "ArrowUp") {
-          speed *= 2;
-          updateUI();
-        }
-        if (e.key === "ArrowDown") {
-          speed = Math.max(0.125, speed / 2);
-          updateUI();
-        }
-        if (e.code === "Space") {
-          paused = !paused;
-          e.preventDefault();
-        }
-      });
-      window.addEventListener(
-        "keyup",
-        (e) => (keys[e.key.toLowerCase()] = false)
-      );
-
-      speedUp.addEventListener("click", () => {
-        speed *= 2;
-        updateUI();
-      });
-      speedDown.addEventListener("click", () => {
-        speed = Math.max(0.125, speed / 2);
-        updateUI();
-      });
-      zoomIn.addEventListener("click", () => {
-        zoom = Math.min(10000);
-        updateUI();
-      });
-      zoomOut.addEventListener("click", () => {
-        zoom = Math.max(0.0000005);
-        updateUI();
-      });
-      settingsToggle.addEventListener(
-        "click",
-        () =>
-          (settingsPanel.style.display =
-            settingsPanel.style.display === "none" ? "block" : "none")
-      );
-      closeSettings.addEventListener(
-        "click",
-        () => (settingsPanel.style.display = "none")
-      );
-      resetView.addEventListener("click", () => {
-        computeScales();
-        computeInitialZoomAndCenter();
-        speed = 1;
-        paused = false;
-        selectedObject = null;
-        infoBox.style.display = "none";
-        updateUI();
-      });
-      realismSelect.addEventListener("change", () => {
-        realism = parseFloat(realismSelect.value);
-        computeScales();
-        computeInitialZoomAndCenter();
-      });
-
-      toggleStarsEl.addEventListener("change", () => {
-        showStars = toggleStarsEl.checked;
-      });
-      toggleUIEl.addEventListener("change", () => {
-        showUI = toggleUIEl.checked;
-        document.getElementById("topbar").style.display = showUI
-          ? "flex"
-          : "none";
-        infoBox.style.display = showUI ? infoBox.style.display : "none";
-      });
-
-      // click detection (uses stored _x/_y)
-      let lastClick = 0;
+      // click to select / go-to
+      let selectedObject = null;
       canvas.addEventListener("click", (e) => {
+        if (ongoingTouches.length > 0) return; // ignore simulated click during touch
         const world = screenToWorld(e.clientX, e.clientY);
         let hit = null;
-        // sun
         const sunRworld = bodies[0].radius_km * sizeScale;
         const sunX = SUN_X,
           sunY = SUN_Y;
@@ -803,7 +979,6 @@
         ) {
           hit = { obj: bodies[0], wx: sunX, wy: sunY };
         } else {
-          // planets & moons
           for (const p of bodies) {
             if (p.id === "sun") continue;
             const px = p._x !== undefined ? p._x : computePlanetWorld(p).x;
@@ -843,23 +1018,27 @@
         if (hit) {
           hit.obj._x = hit.wx;
           hit.obj._y = hit.wy;
+          if (hit.parent) hit.obj._parent = hit.parent;
           selectedObject = hit.obj;
-          showInfo(hit.obj, hit.wx, hit.wy, hit.parent);
+          showInfo(hit.obj, hit.wx, hit.wy, hit.parent || hit.obj._parent);
+          // double click quickly goes to object: emulate with time
+          const now = performance.now();
+          if (!canvas._lastClick) canvas._lastClick = 0;
+          if (now - canvas._lastClick < 350) {
+            goToObject(hit.obj, {
+              animate: true,
+              focusPx: hit.obj.id === "sun" ? 220 : 140,
+            });
+          }
+          canvas._lastClick = now;
         } else {
           selectedObject = null;
           infoBox.style.display = "none";
         }
-
-        const now = performance.now();
-        if (now - lastClick < 350 && hit)
-          goToObject(hit.obj, {
-            animate: true,
-            focusPx: hit.obj.id === "sun" ? 220 : 140,
-          });
-        lastClick = now;
       });
 
       function showInfo(obj, wx, wy, parentCandidate) {
+        const t = I18N[LANG] || I18N.en;
         let parentName = "";
         if (parentCandidate && parentCandidate.name)
           parentName = parentCandidate.name;
@@ -881,22 +1060,26 @@
           : "0";
         infoBox.innerHTML = `
     <div style="font-weight:700;color:#fff">${obj.name} ${
-          isMoon ? `<span class="small">(moon of ${parentName})</span>` : ""
+          isMoon
+            ? `<span class="small">(${t.moons === undefined ? "" : ""}${
+                isMoon ? `moon of ${parentName}` : ""
+              })</span>`
+            : ""
         }</div>
-    <div class="small">Type: ${obj.type || "—"}</div>
-    <div class="small">Radius: ${Math.round(
-      obj.radius_km
-    ).toLocaleString()} km</div>
-    <div class="small">Distance from ${
-      isMoon ? "parent" : "Sun"
-    }: ${distText}</div>
-    <div class="small">Orbital period: ${
-      obj.period_days ? obj.period_days.toFixed(2) + " days" : "—"
-    }</div>
-    <div class="small">Moons: ${moonsCount}</div>
-    <div style="margin-top:8px"><button id="goBtn">Go to ${
-      obj.id === "sun" ? "Sun" : obj.name
-    }</button></div>
+    <div class="small">${t.type}: ${obj.type || "—"}</div>
+    <div class="small">${t.radius}: ${Math.round(
+          obj.radius_km
+        ).toLocaleString()} km</div>
+    <div class="small">${t.distanceFrom} ${
+          isMoon ? "parent" : t.sunLabel || "Sun"
+        }: ${distText}</div>
+    <div class="small">${t.orbitalPeriod}: ${
+          obj.period_days ? obj.period_days.toFixed(2) + " days" : "—"
+        }</div>
+    <div class="small">${t.moons}: ${moonsCount}</div>
+    <div style="margin-top:8px"><button id="goBtn">${t.goTo} ${
+          obj.id === "sun" ? t.sunLabel || "Sun" : obj.name
+        }</button></div>
   `;
         document.getElementById("goBtn").onclick = () =>
           goToObject(obj, {
@@ -923,7 +1106,7 @@
         const displayRworld = Math.max(1e-9, obj.radius_km * sizeScale);
         const desiredZoom = Math.min(
           12000,
-          Math.max(0.00001, focusPx / Math.max(1e-9, displayRworld))
+          Math.max(0.0000000001, focusPx / Math.max(1e-9, displayRworld))
         );
         const targetOx = -wx * desiredZoom;
         const targetOy = -wy * desiredZoom;
@@ -955,7 +1138,12 @@
       // build object index
       function buildObjectIndex() {
         const list = [];
-        list.push({ display: "Sun", ref: bodies[0], kind: "sun" });
+        const t = I18N[LANG] || I18N.en;
+        list.push({
+          display: t.sunLabel || "Sun",
+          ref: bodies[0],
+          kind: "sun",
+        });
         for (const p of bodies) {
           if (p.id === "sun") continue;
           list.push({ display: p.name, ref: p, kind: "planet" });
@@ -970,6 +1158,7 @@
         }
         return list;
       }
+
       let objectIndex = buildObjectIndex();
       function populateObjectList() {
         objectList.innerHTML = "";
@@ -989,10 +1178,9 @@
       searchInput.addEventListener("keydown", (e) => {
         if (e.key === "Enter") findObjectByName(searchInput.value);
       });
-      objectList.addEventListener("dblclick", () => {
-        const name = objectList.value;
-        findObjectByName(name);
-      });
+      objectList.addEventListener("dblclick", () =>
+        findObjectByName(objectList.value)
+      );
       objectList.addEventListener(
         "change",
         () => (searchInput.value = objectList.value)
@@ -1011,7 +1199,7 @@
             (o) => o.ref.name && o.ref.name.toLowerCase() === name.toLowerCase()
           );
         if (!it) {
-          alert("Object not found: " + name);
+          alert((I18N[LANG] || I18N.en).notFoundAlert + " " + name);
           return;
         }
         const ref = it.ref;
@@ -1038,6 +1226,7 @@
           const mwr = computeMoonWorld(ref, pwr);
           ref._x = mwr.x;
           ref._y = mwr.y;
+          ref._parent = parent;
           selectedObject = ref;
           showInfo(ref, ref._x, ref._y, parent);
           goToObject(ref, { animate: true, focusPx: 140 });
@@ -1047,14 +1236,10 @@
 
       // draw extra galaxy (gradient + arm speckles)
       function drawGalaxy(g) {
-        // screen center
         const sc = worldToScreen(g.x, g.y);
-        // skip off-screen heavy drawing quickly
         if (sc.x < -2000 || sc.x > W + 2000 || sc.y < -2000 || sc.y > H + 2000)
           return;
-
-        // radial gradient core -> outskirts
-        const radiusPx = Math.max(80, g.size * (0.00015 + 0.00000004 * zoom)); // scaled so gradients appear at different zooms
+        const radiusPx = Math.max(80, g.size * (0.00015 + 0.00000004 * zoom));
         const grad = ctx.createRadialGradient(
           sc.x,
           sc.y,
@@ -1073,8 +1258,6 @@
         ctx.beginPath();
         ctx.arc(sc.x, sc.y, radiusPx, 0, Math.PI * 2);
         ctx.fill();
-
-        // add a few spiral arm speckles for visual variety
         const armCount = g.arms;
         const speckles = Math.max(
           8,
@@ -1084,9 +1267,8 @@
         for (let a = 0; a < armCount; a++) {
           const armOffset = (a * 2 * Math.PI) / armCount + g.tilt;
           for (let s = 0; s < speckles; s++) {
-            // radius along arm (0..1)
             const t = Math.pow(Math.random(), 0.7);
-            const armTight = 0.001 + 0.0007 * (1 + Math.random() * 2); // tightness scales with galaxy size slightly
+            const armTight = 0.001 + 0.0007 * (1 + Math.random() * 2);
             const r = radiusPx * (0.2 + t * 1.6);
             const ang = armOffset + armTight * (t * g.size);
             const jitter = (Math.random() - 0.5) * 0.4 * r;
@@ -1098,13 +1280,10 @@
             ctx.fill();
           }
         }
-
         ctx.globalCompositeOperation = "source-over";
       }
 
-      // small helper: hex color to rgba string with alpha
       function hexToRgba(hex, alpha) {
-        // simple hex parser: #rrggbb
         const c = hex.replace("#", "");
         const r = parseInt(c.substring(0, 2), 16);
         const g = parseInt(c.substring(2, 4), 16);
@@ -1137,14 +1316,11 @@
 
         ctx.clearRect(0, 0, W, H);
 
-        // when zoomed very far out, draw extra galaxies first (background)
         if (zoom < 0.02) {
-          for (const g of extraGalaxies) {
-            drawGalaxy(g);
-          }
+          for (const g of extraGalaxies) drawGalaxy(g);
         }
 
-        // draw main galaxy starfield (dense local galaxy)
+        // draw main galaxy starfield
         if (showStars) {
           ctx.save();
           for (const s of stars) {
@@ -1162,7 +1338,7 @@
           ctx.restore();
         }
 
-        // draw sun (at SUN_X,SUN_Y)
+        // draw sun
         const sunRworld = bodies[0].radius_km * sizeScale;
         const sunScreen = worldToScreen(SUN_X, SUN_Y);
         bodies[0]._x = SUN_X;
@@ -1232,22 +1408,185 @@
         H = canvas.height = innerHeight;
         computeInitialZoomAndCenter();
         populateObjectList();
+        // show mobile controls on small screens
+        mobileControls.style.display = innerWidth <= 900 ? "flex" : "none";
       });
 
-      // object list
-      function populateObjectList() {
-        objectList.innerHTML = "";
-        const list = buildObjectIndex();
-        for (const it of list) {
-          const opt = document.createElement("option");
-          opt.value = it.display;
-          opt.textContent = it.display;
-          objectList.appendChild(opt);
+      // UI bindings
+      speedUp.addEventListener("click", () => {
+        speed *= 2;
+        updateUI();
+      });
+      speedDown.addEventListener("click", () => {
+        speed = Math.max(0.125, speed / 2);
+        updateUI();
+      });
+      zoomIn.addEventListener("click", () => {
+        const focal = screenToWorld(W / 2, H / 2);
+        const prev = zoom;
+        zoom = clampZoom(zoom * 1.25);
+        offsetX -= focal.x * (zoom - prev);
+        offsetY -= focal.y * (zoom - prev);
+        updateUI();
+      });
+      zoomOut.addEventListener("click", () => {
+        const focal = screenToWorld(W / 2, H / 2);
+        const prev = zoom;
+        zoom = clampZoom(zoom / 1.25);
+        offsetX -= focal.x * (zoom - prev);
+        offsetY -= focal.y * (zoom - prev);
+        updateUI();
+      });
+
+      // mobile controls
+      mZoomIn.addEventListener("click", () => zoomIn.click());
+      mZoomOut.addEventListener("click", () => zoomOut.click());
+      mCenter.addEventListener("click", () => {
+        computeInitialZoomAndCenter();
+      });
+
+      settingsToggle.addEventListener("click", () => {
+        settingsPanel.style.display =
+          settingsPanel.style.display === "none" ||
+          settingsPanel.style.display === ""
+            ? "block"
+            : "none";
+      });
+      closeSettings.addEventListener(
+        "click",
+        () => (settingsPanel.style.display = "none")
+      );
+      resetView.addEventListener("click", () => {
+        computeScales();
+        computeInitialZoomAndCenter();
+        speed = 1;
+        paused = false;
+        selectedObject = null;
+        infoBox.style.display = "none";
+        updateUI();
+      });
+      realismSelect.addEventListener("change", () => {
+        realism = parseFloat(realismSelect.value);
+        computeScales();
+        computeInitialZoomAndCenter();
+      });
+
+      toggleStarsEl.addEventListener("change", () => {
+        showStars = toggleStarsEl.checked;
+      });
+      toggleUIEl.addEventListener("change", () => {
+        showUI = toggleUIEl.checked;
+        document.getElementById("topbar").style.display = showUI
+          ? "flex"
+          : "none";
+        infoBox.style.display = showUI ? infoBox.style.display : "none";
+      });
+
+      langSelect.addEventListener("change", (e) => {
+        setLang(e.target.value);
+        populateObjectList();
+      });
+
+      // keyboard
+      window.addEventListener("keydown", (e) => {
+        keys[e.key.toLowerCase()] = true;
+        if (e.key === "ArrowUp") {
+          speed *= 2;
+          updateUI();
+        }
+        if (e.key === "ArrowDown") {
+          speed = Math.max(0.125, speed / 2);
+          updateUI();
+        }
+        // zoom with left/right arrows
+        if (e.key === "ArrowLeft") {
+          const focal = screenToWorld(W / 2, H / 2);
+          const prev = zoom;
+          zoom = clampZoom(zoom / 1.25);
+          offsetX -= focal.x * (zoom - prev);
+          offsetY -= focal.y * (zoom - prev);
+          e.preventDefault();
+        }
+        if (e.key === "ArrowRight") {
+          const focal = screenToWorld(W / 2, H / 2);
+          const prev = zoom;
+          zoom = clampZoom(zoom * 1.25);
+          offsetX -= focal.x * (zoom - prev);
+          offsetY -= focal.y * (zoom - prev);
+          e.preventDefault();
+        }
+        if (e.code === "Space") {
+          paused = !paused;
+          e.preventDefault();
+        }
+      });
+      window.addEventListener(
+        "keyup",
+        (e) => (keys[e.key.toLowerCase()] = false)
+      );
+
+      // click detection helper: go to object on double-click handled in click listener
+      function findObjectByNameNameInsensitive(name) {
+        if (!name) return null;
+        const lower = name.toLowerCase();
+        return (
+          objectIndex.find((o) => o.display.toLowerCase() === lower) ||
+          objectIndex.find((o) => o.display.toLowerCase().includes(lower)) ||
+          objectIndex.find(
+            (o) => o.ref.name && o.ref.name.toLowerCase() === lower
+          )
+        );
+      }
+
+      // implement find handler reused
+      function findObjectByName(name) {
+        /* already defined above; keep same */
+        if (!name) return;
+        const it = findObjectByNameNameInsensitive(name);
+        if (!it) {
+          alert((I18N[LANG] || I18N.en).notFoundAlert + " " + name);
+          return;
+        }
+        const ref = it.ref;
+        if (it.kind === "sun") {
+          ref._x = SUN_X;
+          ref._y = SUN_Y;
+          selectedObject = ref;
+          showInfo(ref, ref._x, ref._y);
+          goToObject(ref, { animate: true, focusPx: 220 });
+          return;
+        }
+        if (it.kind === "planet") {
+          const pwr = computePlanetWorld(ref);
+          ref._x = pwr.x;
+          ref._y = pwr.y;
+          selectedObject = ref;
+          showInfo(ref, ref._x, ref._y);
+          goToObject(ref, { animate: true, focusPx: 180 });
+          return;
+        }
+        if (it.kind === "moon") {
+          const parent = it.parent;
+          const pwr = computePlanetWorld(parent);
+          const mwr = computeMoonWorld(ref, pwr);
+          ref._x = mwr.x;
+          ref._y = mwr.y;
+          ref._parent = parent;
+          selectedObject = ref;
+          showInfo(ref, ref._x, ref._y, parent);
+          goToObject(ref, { animate: true, focusPx: 140 });
+          return;
         }
       }
-      populateObjectList();
 
-      // start
+      // build/pouplate object list & start draw
+      populateObjectList();
+      setLang(LANG);
+
+      // Show mobile controls depending on screen size:
+      mobileControls.style.display = innerWidth <= 900 ? "flex" : "none";
+
+      // initial values
       lastTS = performance.now();
       requestAnimationFrame(draw);
 

@@ -120,7 +120,7 @@
         border-radius: 6px;
         border: 1px solid #222;
         background: #071018;
-        color: #cfe6f;
+        color: "#cfe6f";
       }
       #searchBtn {
         padding: 6px 8px;
@@ -180,8 +180,6 @@
         <label>Realism preset</label>
         <select id="realismSelect">
           <option value="1">Realistic</option>
-          <option value="0.1">Medium</option>
-          <option value="0.00001" selected>Convenient</option>
         </select>
         <div id="realismDesc" class="small">
           More realistic → physically correct but tiny dots; convenient → larger
@@ -237,12 +235,13 @@
       const searchInput = document.getElementById("searchInput");
       const searchBtn = document.getElementById("searchBtn");
       const objectList = document.getElementById("objectList");
-
-      // Scales & units
-      const SUN_RADIUS_KM = 696340;
-      const baseDistanceScale = 1; // 1 world unit == 1 million km
-      const baseSizeScale = 1; // 1 km -> 1e-6 world units
       let realism = parseFloat(realismSelect.value);
+
+      // Scales & unit
+      // const SUN_RADIUS_KM = 696340;
+      const SUN_RADIUS_KM = 200000;
+      const baseDistanceScale = 1; // 1 world unit == 1 million km
+      const baseSizeScale = 1e-4; // 1 km -> 1e-4 world units
       let distanceScale = baseDistanceScale * realism;
       let sizeScale = baseSizeScale * realism;
 
@@ -711,7 +710,7 @@
             ? { x: selectedObject._x, y: selectedObject._y }
             : screenToWorld(e.clientX, e.clientY);
         const prevZoom = zoom;
-        zoom = Math.max(0.000001, Math.min(120000, zoom * (1 + wheel)));
+        zoom = Math.max(0.000001, Math.min(20000000, zoom * (1 + wheel)));
         offsetX -= focalWorld.x * (zoom - prevZoom);
         offsetY -= focalWorld.y * (zoom - prevZoom);
         updateUI();
@@ -776,12 +775,6 @@
         realism = parseFloat(realismSelect.value);
         computeScales();
         computeInitialZoomAndCenter();
-        realismDesc.textContent =
-          realism === 1
-            ? "Absolutely realistic (tiny planets)"
-            : realism === 0.08
-            ? "Close to realistic"
-            : "Convenient";
       });
 
       toggleStarsEl.addEventListener("change", () => {

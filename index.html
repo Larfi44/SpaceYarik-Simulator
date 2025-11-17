@@ -179,9 +179,9 @@
 
         <label>Realism preset</label>
         <select id="realismSelect">
-          <option value="1">Realistic (true distances & sizes)</option>
-          <option value="0.08">Close to realistic (scaled down)</option>
-          <option value="0.5" selected>Convenient (visual)</option>
+          <option value="1">Realistic</option>
+          <option value="0.1">Medium</option>
+          <option value="0.00001" selected>Convenient</option>
         </select>
         <div id="realismDesc" class="small">
           More realistic → physically correct but tiny dots; convenient → larger
@@ -240,8 +240,8 @@
 
       // Scales & units
       const SUN_RADIUS_KM = 696340;
-      const baseDistanceScale = 1.0; // 1 world unit == 1 million km
-      const baseSizeScale = 1e-6; // 1 km -> 1e-6 world units
+      const baseDistanceScale = 1; // 1 world unit == 1 million km
+      const baseSizeScale = 1; // 1 km -> 1e-6 world units
       let realism = parseFloat(realismSelect.value);
       let distanceScale = baseDistanceScale * realism;
       let sizeScale = baseSizeScale * realism;
@@ -711,7 +711,7 @@
             ? { x: selectedObject._x, y: selectedObject._y }
             : screenToWorld(e.clientX, e.clientY);
         const prevZoom = zoom;
-        zoom = Math.max(0.00001, Math.min(12000, zoom * (1 + wheel)));
+        zoom = Math.max(0.000001, Math.min(120000, zoom * (1 + wheel)));
         offsetX -= focalWorld.x * (zoom - prevZoom);
         offsetY -= focalWorld.y * (zoom - prevZoom);
         updateUI();

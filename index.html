@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Space Explorer — Multiple Star Systems (15)</title>
+    <title>Space Explorer — Реалистичные масштабы</title>
     <style>
       :root {
         --bg: #000;
@@ -65,7 +65,7 @@
         gap: 6px;
         align-items: flex-end;
         z-index: 110;
-        min-width: 160px;
+        min-width: 180px;
       }
       #settingsPanel {
         position: absolute;
@@ -136,6 +136,26 @@
         background: #1a5fb4;
         color: white;
         cursor: pointer;
+      }
+      .follow-btn {
+        background: #1a5fb4;
+        border: 1px solid #2a7ae2;
+        font-weight: 600;
+        margin-top: 8px;
+        padding: 8px 16px;
+        border-radius: 6px;
+        color: white;
+      }
+      .follow-btn.active {
+        background: #00a86b;
+        border-color: #00cc88;
+      }
+      .speed-max-btn {
+        background: #2a7ae2;
+        color: white;
+        font-weight: bold;
+        margin-left: 4px;
+        padding: 4px 8px;
       }
       /* mobile controls */
       #mobileControls {
@@ -260,71 +280,85 @@
 
       <div id="topbar" aria-hidden="false">
         <div>
-          <span id="lblSpeed">Speed:</span> <span id="speedVal">1</span>
+          <span id="lblSpeed">Скорость:</span> <span id="speedVal">1</span>
         </div>
         <div style="display: flex; gap: 6px">
           <button id="speedDown">−</button><button id="speedUp">+</button>
+          <button
+            id="speedMax"
+            class="speed-max-btn"
+            title="Максимальная скорость"
+          >
+            МАКС
+          </button>
         </div>
         <div style="margin-top: 6px">
-          <span id="lblZoom">Zoom:</span> <span id="zoomVal">0.20</span>
+          <span id="lblZoom">Масштаб:</span> <span id="zoomVal">0.20</span>
         </div>
         <div style="display: flex; gap: 6px">
           <button id="zoomOut">−</button><button id="zoomIn">+</button>
         </div>
         <div style="margin-top: 8px; font-size: 12px">
-          <div id="currentSystem">System: Solar</div>
-          <div id="objectCount">Objects: 0</div>
+          <div id="currentSystem">Система: Солнечная</div>
+          <div id="objectCount">Объектов: 0</div>
+          <div id="followStatus" style="color: #00cc88; display: none">
+            Следую: <span id="followedObject"></span>
+          </div>
         </div>
         <div class="small" style="margin-top: 8px" id="helpText">
-          Move: drag/WASD • Speed: ↑↓ • Pause: <span class="kbd">Space</span>
+          Перемещение: drag/WASD • Скорость: ↑↓ • Пауза:
+          <span class="kbd">Space</span> • Следовать: <span class="kbd">F</span>
         </div>
       </div>
 
       <div id="settingsPanel" role="dialog" aria-hidden="true">
         <h3 id="settingsTitle" style="margin: 0 0 6px 0; color: #fff">
-          Settings
+          Настройки
         </h3>
 
         <label
           ><input id="toggleStars" type="checkbox" checked />
-          <span id="lblShowStars">Show Stars</span></label
+          <span id="lblShowStars">Показывать звезды</span></label
         >
         <label
           ><input id="toggleOrbits" type="checkbox" checked />
-          <span id="lblShowOrbits">Show Orbits</span></label
+          <span id="lblShowOrbits">Показывать орбиты</span></label
         >
         <label
           ><input id="toggleUI" type="checkbox" checked />
-          <span id="lblShowUI">Show Topbar & Info</span></label
+          <span id="lblShowUI">Показывать панель и инфо</span></label
         >
         <label
           ><input id="toggleLabels" type="checkbox" />
-          <span id="lblShowLabels">Show Labels</span></label
+          <span id="lblShowLabels">Показывать названия</span></label
         >
 
-        <label id="lblSystem" style="margin-top: 10px">Star System</label>
+        <label id="lblSystem" style="margin-top: 10px">Звездная система</label>
         <select id="systemSelect">
-          <option value="solar">Solar System (Sun)</option>
-          <option value="proxima">Proxima Centauri</option>
+          <option value="solar">Солнечная система (Солнце)</option>
+          <option value="proxima">Проксима Центавра</option>
           <option value="trappist">TRAPPIST-1</option>
           <option value="kepler186">Kepler-186</option>
           <option value="kepler452">Kepler-452</option>
-          <option value="tau_ceti">Tau Ceti</option>
+          <option value="tau_ceti">Тау Кита</option>
           <option value="gliese667">Gliese 667C</option>
           <option value="hd_219134">HD 219134</option>
           <option value="kepler62">Kepler-62</option>
           <option value="kepler442">Kepler-442</option>
           <option value="wolf1061">Wolf 1061</option>
-          <option value="luyten">Luyten's Star</option>
+          <option value="luyten">Звезда Лейтена</option>
           <option value="ross128">Ross 128</option>
-          <option value="teegarden">Teegarden's Star</option>
-          <option value="kapteyn">Kapteyn's Star</option>
+          <option value="teegarden">Звезда Тигардена</option>
+          <option value="kapteyn">Звезда Каптейна</option>
         </select>
 
-        <label id="lblFind" style="margin-top: 10px">Find Object</label>
+        <label id="lblFind" style="margin-top: 10px">Найти объект</label>
         <div id="searchRow">
-          <input id="searchInput" placeholder="Type name (e.g. Earth)" />
-          <button id="searchBtn">Find</button>
+          <input
+            id="searchInput"
+            placeholder="Введите название (например Земля)"
+          />
+          <button id="searchBtn">Найти</button>
         </div>
         <select id="objectList" size="8"></select>
 
@@ -336,28 +370,28 @@
           "
         />
 
-        <label id="lblRealism">Scale Mode</label>
+        <label id="lblRealism">Режим масштаба</label>
         <select id="realismSelect">
-          <option value="0.3">Interactive (Enlarged)</option>
-          <option value="1">Realistic (True Scale)</option>
-          <option value="0.1">Educational (Highly Enlarged)</option>
+          <option value="10">Интерактивный (увеличенный)</option>
+          <option value="1">Реалистичный (реальный масштаб)</option>
+          <option value="100">Образовательный (сильно увеличенный)</option>
         </select>
         <div id="realismDesc" class="small">
-          Adjusts planet sizes relative to orbits for better visualization
+          Чем выше значение, тем больше планеты и меньше расстояния между ними
         </div>
 
         <div
           style="margin-top: 10px; display: flex; gap: 8px; align-items: center"
         >
-          <button id="closeSettings">Close</button>
-          <button id="resetView">Reset View</button>
+          <button id="closeSettings">Закрыть</button>
+          <button id="resetView">Сбросить вид</button>
           <select id="langSelect" style="margin-left: auto">
             <option value="en">English</option>
             <option value="ru">Русский</option>
           </select>
         </div>
         <div class="small" id="galHint" style="margin-top: 8px; color: #a9b9cf">
-          Multiple star systems: 15 realistic systems
+          15 звездных систем • Реалистичная механика орбит
         </div>
       </div>
 
@@ -388,14 +422,16 @@
           lblSystem: "Star System",
           lblFind: "Find Object",
           lblRealism: "Scale Mode",
-          lblVolume: "Volume (placeholder)",
           lblSpeed: "Speed:",
           lblZoom: "Zoom:",
-          helpText: "Move: drag / WASD • Speed: ↑↓ • Pause:",
+          helpText: "Move: drag/WASD • Speed: ↑↓ • Pause:",
           btnFind: "Find",
           btnClose: "Close",
           btnReset: "Reset View",
           goTo: "Go to",
+          follow: "Follow",
+          following: "Following",
+          stopFollow: "Stop Follow",
           type: "Type",
           radius: "Radius",
           distanceFrom: "Distance from",
@@ -404,25 +440,28 @@
           notFoundAlert: "Object not found:",
           sunLabel: "Sun",
           parentOf: "moon of",
-          galInfo: "Multiple star systems: 15 realistic systems",
+          galInfo: "15 star systems • Realistic orbital mechanics",
+          realismDesc: "Higher value = larger planets, smaller distances",
         },
         ru: {
           settingsTitle: "Настройки",
           lblShowStars: "Показывать звезды",
           lblShowOrbits: "Показывать орбиты",
-          lblShowUI: "Панель и информация",
+          lblShowUI: "Показывать панель и инфо",
           lblShowLabels: "Показывать названия",
           lblSystem: "Звездная система",
           lblFind: "Найти объект",
           lblRealism: "Режим масштаба",
-          lblVolume: "Громкость (заглушка)",
           lblSpeed: "Скорость:",
           lblZoom: "Масштаб:",
-          helpText: "Перемещение: свайп/джойстик • Скорость: ↑↓ • Пауза:",
+          helpText: "Перемещение: drag/WASD • Скорость: ↑↓ • Пауза:",
           btnFind: "Найти",
           btnClose: "Закрыть",
           btnReset: "Сбросить вид",
           goTo: "Перейти к",
+          follow: "Следовать",
+          following: "Следую",
+          stopFollow: "Остановить",
           type: "Тип",
           radius: "Радиус",
           distanceFrom: "Расстояние от",
@@ -431,10 +470,12 @@
           notFoundAlert: "Объект не найден:",
           sunLabel: "Солнце",
           parentOf: "луна",
-          galInfo: "Звездных систем: 15 реалистичных систем",
+          galInfo: "15 звездных систем • Реалистичная механика орбит",
+          realismDesc:
+            "Чем выше значение, тем больше планеты и меньше расстояния между ними",
         },
       };
-      let LANG = "en";
+      let LANG = "ru"; // Default to Russian
 
       const NAME_RU = {
         sun: "Солнце",
@@ -463,6 +504,38 @@
         haumea: "Хаумеа",
         makemake: "Макемаке",
         eris: "Эрис",
+        charon: "Харон",
+        vesta: "Веста",
+        pallas: "Паллада",
+        hygiea: "Гигея",
+        orcus: "Орк",
+        salacia: "Салация",
+        quaoar: "Квавар",
+        sedna: "Седна",
+        proxima: "Проксима Центавра",
+        proxima_b: "Проксима Центавра b",
+        proxima_c: "Проксима Центавра c",
+        trappist1: "TRAPPIST-1",
+        trappist1b: "TRAPPIST-1b",
+        trappist1c: "TRAPPIST-1c",
+        trappist1d: "TRAPPIST-1d",
+        trappist1e: "TRAPPIST-1e",
+        trappist1f: "TRAPPIST-1f",
+        trappist1g: "TRAPPIST-1g",
+        trappist1h: "TRAPPIST-1h",
+        kepler186: "Kepler-186",
+        kepler186f: "Kepler-186f",
+        kepler452: "Kepler-452",
+        tau_ceti: "Тау Кита",
+        gliese667: "Gliese 667C",
+        hd_219134: "HD 219134",
+        kepler62: "Kepler-62",
+        kepler442: "Kepler-442",
+        wolf1061: "Wolf 1061",
+        luyten: "Звезда Лейтена",
+        ross128: "Ross 128",
+        teegarden: "Звезда Тигардена",
+        kapteyn: "Звезда Каптейна",
       };
       const TYPE_RU = {
         rocky: "Скалистая",
@@ -472,6 +545,8 @@
         ice_giant: "Ледяной гигант",
         super_earth: "Суперземля",
         mini_neptune: "Мининептун",
+        transneptunian: "Транснептуновый объект",
+        asteroid: "Астероид",
       };
 
       function localizedName(obj) {
@@ -489,10 +564,7 @@
 
       // ========== Helper function to convert hex to rgba ==========
       function hexToRgba(hex, alpha = 1) {
-        // Remove # if present
         hex = hex.replace("#", "");
-
-        // Parse r, g, b values
         let r, g, b;
 
         if (hex.length === 3) {
@@ -504,7 +576,6 @@
           g = parseInt(hex.substring(2, 4), 16);
           b = parseInt(hex.substring(4, 6), 16);
         } else {
-          // Default to white if invalid
           r = g = b = 255;
         }
 
@@ -526,12 +597,15 @@
       const zoomValEl = document.getElementById("zoomVal");
       const speedUp = document.getElementById("speedUp");
       const speedDown = document.getElementById("speedDown");
+      const speedMax = document.getElementById("speedMax");
       const zoomIn = document.getElementById("zoomIn");
       const zoomOut = document.getElementById("zoomOut");
       const infoBox = document.getElementById("infoBox");
       const systemSelect = document.getElementById("systemSelect");
       const currentSystemEl = document.getElementById("currentSystem");
       const objectCountEl = document.getElementById("objectCount");
+      const followStatus = document.getElementById("followStatus");
+      const followedObjectEl = document.getElementById("followedObject");
 
       const toggleStarsEl = document.getElementById("toggleStars");
       const toggleOrbitsEl = document.getElementById("toggleOrbits");
@@ -553,10 +627,10 @@
       // ========== star systems data ==========
       const STAR_SYSTEMS = {
         solar: {
-          name: "Solar System",
+          name: LANG === "ru" ? "Солнечная система" : "Solar System",
           star: {
             id: "sun",
-            name: "Sun",
+            name: LANG === "ru" ? "Солнце" : "Sun",
             radius_km: 696340,
             color: "#ffe27a",
             type: "star",
@@ -567,7 +641,7 @@
           planets: [
             {
               id: "mercury",
-              name: "Mercury",
+              name: LANG === "ru" ? "Меркурий" : "Mercury",
               radius_km: 2439.7,
               distance_au: 0.387,
               period_days: 88,
@@ -579,7 +653,7 @@
             },
             {
               id: "venus",
-              name: "Venus",
+              name: LANG === "ru" ? "Венера" : "Venus",
               radius_km: 6051.8,
               distance_au: 0.723,
               period_days: 224.7,
@@ -591,7 +665,7 @@
             },
             {
               id: "earth",
-              name: "Earth",
+              name: LANG === "ru" ? "Земля" : "Earth",
               radius_km: 6371,
               distance_au: 1,
               period_days: 365.256,
@@ -600,7 +674,7 @@
               moons: [
                 {
                   id: "moon",
-                  name: "Moon",
+                  name: LANG === "ru" ? "Луна" : "Moon",
                   radius_km: 1737.4,
                   distance_km: 384400,
                   period_days: 27.322,
@@ -613,7 +687,7 @@
             },
             {
               id: "mars",
-              name: "Mars",
+              name: LANG === "ru" ? "Марс" : "Mars",
               radius_km: 3389.5,
               distance_au: 1.524,
               period_days: 686.98,
@@ -622,7 +696,7 @@
               moons: [
                 {
                   id: "phobos",
-                  name: "Phobos",
+                  name: LANG === "ru" ? "Фобос" : "Phobos",
                   radius_km: 11.267,
                   distance_km: 9377,
                   period_days: 0.319,
@@ -630,7 +704,7 @@
                 },
                 {
                   id: "deimos",
-                  name: "Deimos",
+                  name: LANG === "ru" ? "Деймос" : "Deimos",
                   radius_km: 6.2,
                   distance_km: 23460,
                   period_days: 1.263,
@@ -642,7 +716,7 @@
             },
             {
               id: "jupiter",
-              name: "Jupiter",
+              name: LANG === "ru" ? "Юпитер" : "Jupiter",
               radius_km: 69911,
               distance_au: 5.203,
               period_days: 4331,
@@ -651,7 +725,7 @@
               moons: [
                 {
                   id: "io",
-                  name: "Io",
+                  name: LANG === "ru" ? "Ио" : "Io",
                   radius_km: 1821.6,
                   distance_km: 421700,
                   period_days: 1.769,
@@ -659,7 +733,7 @@
                 },
                 {
                   id: "europa",
-                  name: "Europa",
+                  name: LANG === "ru" ? "Европа" : "Europa",
                   radius_km: 1560.8,
                   distance_km: 670900,
                   period_days: 3.551,
@@ -667,7 +741,7 @@
                 },
                 {
                   id: "ganymede",
-                  name: "Ganymede",
+                  name: LANG === "ru" ? "Ганимед" : "Ganymede",
                   radius_km: 2634.1,
                   distance_km: 1070400,
                   period_days: 7.154,
@@ -675,7 +749,7 @@
                 },
                 {
                   id: "callisto",
-                  name: "Callisto",
+                  name: LANG === "ru" ? "Каллисто" : "Callisto",
                   radius_km: 2410.3,
                   distance_km: 1882700,
                   period_days: 16.689,
@@ -687,7 +761,7 @@
             },
             {
               id: "saturn",
-              name: "Saturn",
+              name: LANG === "ru" ? "Сатурн" : "Saturn",
               radius_km: 58232,
               distance_au: 9.539,
               period_days: 10747,
@@ -696,7 +770,7 @@
               moons: [
                 {
                   id: "titan",
-                  name: "Titan",
+                  name: LANG === "ru" ? "Титан" : "Titan",
                   radius_km: 2574.7,
                   distance_km: 1222000,
                   period_days: 15.945,
@@ -704,7 +778,7 @@
                 },
                 {
                   id: "enceladus",
-                  name: "Enceladus",
+                  name: LANG === "ru" ? "Энцелад" : "Enceladus",
                   radius_km: 252.1,
                   distance_km: 238000,
                   period_days: 1.37,
@@ -716,7 +790,7 @@
             },
             {
               id: "uranus",
-              name: "Uranus",
+              name: LANG === "ru" ? "Уран" : "Uranus",
               radius_km: 25362,
               distance_au: 19.18,
               period_days: 30589,
@@ -725,7 +799,7 @@
               moons: [
                 {
                   id: "titania",
-                  name: "Titania",
+                  name: LANG === "ru" ? "Титания" : "Titania",
                   radius_km: 788.9,
                   distance_km: 436000,
                   period_days: 8.706,
@@ -733,7 +807,7 @@
                 },
                 {
                   id: "oberon",
-                  name: "Oberon",
+                  name: LANG === "ru" ? "Оберон" : "Oberon",
                   radius_km: 761.4,
                   distance_km: 583500,
                   period_days: 13.46,
@@ -745,7 +819,7 @@
             },
             {
               id: "neptune",
-              name: "Neptune",
+              name: LANG === "ru" ? "Нептун" : "Neptune",
               radius_km: 24622,
               distance_au: 30.06,
               period_days: 59800,
@@ -754,7 +828,7 @@
               moons: [
                 {
                   id: "triton",
-                  name: "Triton",
+                  name: LANG === "ru" ? "Тритон" : "Triton",
                   radius_km: 1353.4,
                   distance_km: 354800,
                   period_days: -5.877,
@@ -767,16 +841,85 @@
           ],
           dwarf_planets: [
             {
+              id: "ceres",
+              name: LANG === "ru" ? "Церера" : "Ceres",
+              radius_km: 473,
+              distance_au: 2.77,
+              period_days: 1680,
+              color: "#a9a9a9",
+              type: "dwarf",
+              moons: [],
+              mass_earth: 0.00016,
+              temperature: 167,
+            },
+            {
               id: "pluto",
-              name: "Pluto",
+              name: LANG === "ru" ? "Плутон" : "Pluto",
               radius_km: 1188.3,
               distance_au: 39.48,
               period_days: 90560,
               color: "#a77b6a",
               type: "dwarf",
-              moons: [],
+              moons: [
+                {
+                  id: "charon",
+                  name: LANG === "ru" ? "Харон" : "Charon",
+                  radius_km: 606,
+                  distance_km: 19591,
+                  period_days: 6.387,
+                  color: "#aaa",
+                },
+              ],
               mass_earth: 0.0022,
               temperature: 44,
+            },
+            {
+              id: "haumea",
+              name: LANG === "ru" ? "Хаумеа" : "Haumea",
+              radius_km: 816,
+              distance_au: 43.13,
+              period_days: 103774,
+              color: "#88aacc",
+              type: "dwarf",
+              moons: [],
+              mass_earth: 0.00066,
+              temperature: 50,
+            },
+            {
+              id: "makemake",
+              name: LANG === "ru" ? "Макемаке" : "Makemake",
+              radius_km: 715,
+              distance_au: 45.79,
+              period_days: 113183,
+              color: "#a0a0a0",
+              type: "dwarf",
+              moons: [],
+              mass_earth: 0.00053,
+              temperature: 40,
+            },
+            {
+              id: "eris",
+              name: LANG === "ru" ? "Эрис" : "Eris",
+              radius_km: 1163,
+              distance_au: 67.84,
+              period_days: 203830,
+              color: "#eeeeee",
+              type: "dwarf",
+              moons: [],
+              mass_earth: 0.0028,
+              temperature: 30,
+            },
+            {
+              id: "sedna",
+              name: LANG === "ru" ? "Седна" : "Sedna",
+              radius_km: 995,
+              distance_au: 506.8,
+              period_days: 11400,
+              color: "#ff9966",
+              type: "transneptunian",
+              moons: [],
+              mass_earth: 0.00028,
+              temperature: 12,
             },
           ],
         },
@@ -784,7 +927,7 @@
           name: "Proxima Centauri",
           star: {
             id: "proxima",
-            name: "Proxima Centauri",
+            name: LANG === "ru" ? "Проксима Центавра" : "Proxima Centauri",
             radius_km: 107000,
             color: "#ff6b6b",
             type: "star",
@@ -795,7 +938,8 @@
           planets: [
             {
               id: "proxima_b",
-              name: "Proxima Centauri b",
+              name:
+                LANG === "ru" ? "Проксима Центавра b" : "Proxima Centauri b",
               radius_km: 7140,
               distance_au: 0.0485,
               period_days: 11.186,
@@ -808,7 +952,8 @@
             },
             {
               id: "proxima_c",
-              name: "Proxima Centauri c",
+              name:
+                LANG === "ru" ? "Проксима Центавра c" : "Proxima Centauri c",
               radius_km: 10000,
               distance_au: 1.489,
               period_days: 1928,
@@ -971,16 +1116,16 @@
       additionalSystems.forEach((sysId) => {
         const starNames = {
           kepler452: "Kepler-452",
-          tau_ceti: "Tau Ceti",
+          tau_ceti: LANG === "ru" ? "Тау Кита" : "Tau Ceti",
           gliese667: "Gliese 667C",
           hd_219134: "HD 219134",
           kepler62: "Kepler-62",
           kepler442: "Kepler-442",
           wolf1061: "Wolf 1061",
-          luyten: "Luyten's Star",
+          luyten: LANG === "ru" ? "Звезда Лейтена" : "Luyten's Star",
           ross128: "Ross 128",
-          teegarden: "Teegarden's Star",
-          kapteyn: "Kapteyn's Star",
+          teegarden: LANG === "ru" ? "Звезда Тигардена" : "Teegarden's Star",
+          kapteyn: LANG === "ru" ? "Звезда Каптейна" : "Kapteyn's Star",
         };
 
         STAR_SYSTEMS[sysId] = {
@@ -1015,8 +1160,8 @@
 
       // ========== simulation variables ==========
       const AU_TO_KM = 149597871; // 1 AU in km
-      const BASE_SCALE = 1e-6; // Scale factor for visualization
-      let realism = parseFloat(realismSelect.value || 0.3);
+      const BASE_SCALE = 1e-7; // Scale factor for visualization
+      let realism = parseFloat(realismSelect.value || 10); // Default to Interactive (10)
       let zoom; // px per world unit (1 world unit = 1 million km)
       let offsetX = 0,
         offsetY = 0;
@@ -1029,7 +1174,10 @@
 
       let lastTS = performance.now();
       let speed = 1;
+      const MAX_SPEED = 1000000;
       let paused = false;
+      let following = false;
+      let followingObject = null;
       const keys = {};
       let showStars = true;
       let showOrbits = true;
@@ -1037,7 +1185,21 @@
       let showLabels = false;
 
       let currentSystem = STAR_SYSTEMS.solar;
-      let allObjects = []; // For tracking all objects
+      let allObjects = [];
+
+      // ========== Starfield ==========
+      const backgroundStars = [];
+      const TOTAL_STARS = 5000;
+      for (let i = 0; i < TOTAL_STARS; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const distance = 500000 + Math.random() * 1500000;
+        const x = Math.cos(angle) * distance;
+        const y = Math.sin(angle) * distance;
+        const brightness = 0.2 + Math.random() * 0.8;
+        const size = Math.random() * 1.5 + 0.5;
+        const color = Math.random() > 0.5 ? "#ffffff" : "#aaccff";
+        backgroundStars.push({ x, y, size, brightness, color });
+      }
 
       // Initialize objects
       function initializeSystem(system) {
@@ -1091,14 +1253,31 @@
             d.distance_km = d.distance_au * AU_TO_KM;
             d.isDwarf = true;
             objects.push(d);
+
+            // Add dwarf planet moons
+            if (d.moons) {
+              d.moons.forEach((moon) => {
+                const m = { ...moon };
+                m.angle = Math.random() * Math.PI * 2;
+                m.angularSpeed =
+                  m.period_days && m.period_days !== 0
+                    ? (2 * Math.PI) / (m.period_days * 86400)
+                    : 0;
+                m.isMoon = true;
+                m.parent = d;
+                objects.push(m);
+              });
+            }
           });
         }
 
         allObjects = objects;
         updateObjectCount();
-        currentSystemEl.textContent = `System: ${currentSystem.name}`;
+        currentSystemEl.textContent =
+          LANG === "ru"
+            ? `Система: ${currentSystem.name}`
+            : `System: ${currentSystem.name}`;
 
-        // Initialize angles for all objects
         objects.forEach((obj) => {
           if (!obj.isStar) {
             obj.angle = Math.random() * Math.PI * 2;
@@ -1109,20 +1288,6 @@
       }
 
       let objects = initializeSystem(STAR_SYSTEMS.solar);
-
-      // Starfield
-      const backgroundStars = [];
-      const TOTAL_STARS = 5000;
-      for (let i = 0; i < TOTAL_STARS; i++) {
-        const angle = Math.random() * Math.PI * 2;
-        const distance = 500000 + Math.random() * 1500000;
-        const x = Math.cos(angle) * distance;
-        const y = Math.sin(angle) * distance;
-        const brightness = 0.2 + Math.random() * 0.8;
-        const size = Math.random() * 1.5 + 0.5;
-        const color = Math.random() > 0.5 ? "#ffffff" : "#aaccff";
-        backgroundStars.push({ x, y, size, brightness, color });
-      }
 
       // Convert AU to world units (scaled)
       function auToWorld(au) {
@@ -1143,7 +1308,11 @@
           const parentPos = getObjectPosition(obj.parent);
           centerX = parentPos.x;
           centerY = parentPos.y;
-          orbitRadius = (obj.distance_km || 0) * BASE_SCALE;
+          // MOON ORBIT SCALING: In real scale (realism=1), moons are VERY far
+          // For realism=10 (interactive), bring moons 10x closer
+          // For realism=100 (educational), bring moons 100x closer
+          const moonDistanceScale = realism;
+          orbitRadius = (obj.distance_km || 0) * BASE_SCALE * moonDistanceScale;
         } else {
           orbitRadius = auToWorld(obj.distance_au || 0);
         }
@@ -1184,6 +1353,8 @@
           offsetX = 0;
           offsetY = 0;
         }
+        stopFollow();
+        updateUI();
       }
       computeInitialZoomAndCenter();
 
@@ -1239,16 +1410,24 @@
           ctx.stroke();
         }
 
-        // Calculate visual radius (scaled by realism)
+        // Calculate visual radius
+        // REALISM SCALING: Higher realism = larger planets
         const baseRadius = (obj.radius_km || 1000) * BASE_SCALE;
-        const visualRadius = Math.max(
-          0.5,
-          baseRadius * zoom * (obj.isStar ? 1 : 10 * realism)
-        );
+        let sizeMultiplier;
+
+        if (obj.isStar) {
+          sizeMultiplier = 1 * realism; // Stars scale with realism
+        } else if (obj.isMoon) {
+          // Moons are tiny in real scale, but larger in interactive/educational modes
+          sizeMultiplier = 5 * realism; // Moons scale more dramatically
+        } else {
+          sizeMultiplier = 8 * realism; // Planets scale with realism
+        }
+
+        const visualRadius = Math.max(0.5, baseRadius * zoom * sizeMultiplier);
 
         // Draw object
         if (obj.isStar) {
-          // Draw star glow
           const glowRadius = visualRadius * 3;
           const gradient = ctx.createRadialGradient(
             screenPos.x,
@@ -1259,7 +1438,6 @@
             glowRadius
           );
 
-          // Use hexToRgba helper function for proper color format
           gradient.addColorStop(0, hexToRgba(obj.color, 1));
           gradient.addColorStop(0.5, hexToRgba(obj.color, 0.5));
           gradient.addColorStop(1, hexToRgba(obj.color, 0));
@@ -1269,13 +1447,11 @@
           ctx.arc(screenPos.x, screenPos.y, glowRadius, 0, Math.PI * 2);
           ctx.fill();
 
-          // Draw star core
           ctx.beginPath();
           ctx.fillStyle = obj.color;
           ctx.arc(screenPos.x, screenPos.y, visualRadius, 0, Math.PI * 2);
           ctx.fill();
         } else {
-          // Draw planet/moon
           const gradient = ctx.createRadialGradient(
             screenPos.x - visualRadius * 0.3,
             screenPos.y - visualRadius * 0.3,
@@ -1299,7 +1475,6 @@
           ctx.arc(screenPos.x, screenPos.y, visualRadius, 0, Math.PI * 2);
           ctx.fill();
 
-          // Draw label
           if (showLabels && visualRadius > 2) {
             ctx.fillStyle = "rgba(255, 255, 255, 0.8)";
             ctx.font = "12px Arial";
@@ -1315,7 +1490,10 @@
         // Draw moons' orbits
         if (obj.moons && obj.moons.length > 0 && showOrbits) {
           obj.moons.forEach((moon) => {
-            const moonOrbitRadius = (moon.distance_km || 0) * BASE_SCALE;
+            // Use the same moon distance scaling as in getObjectPosition
+            const moonDistanceScale = 1 / realism;
+            const moonOrbitRadius =
+              (moon.distance_km || 0) * BASE_SCALE * moonDistanceScale;
             const moonOrbitScreenRadius = Math.abs(moonOrbitRadius * zoom);
 
             ctx.beginPath();
@@ -1337,6 +1515,31 @@
         obj._visualRadius = visualRadius;
       }
 
+      // ========== NEW: Follow functions ==========
+      function startFollow(obj) {
+        following = true;
+        followingObject = obj;
+        followStatus.style.display = "block";
+        followedObjectEl.textContent = localizedName(obj);
+        updateUI();
+      }
+
+      function stopFollow() {
+        following = false;
+        followingObject = null;
+        followStatus.style.display = "none";
+        updateUI();
+      }
+
+      function toggleFollow(obj) {
+        if (following && followingObject === obj) {
+          stopFollow();
+        } else {
+          startFollow(obj);
+        }
+        updateInfoBox();
+      }
+
       // ========== Update Function ==========
       function updateObjects(dt) {
         if (paused) return;
@@ -1349,10 +1552,19 @@
             if (obj.angle < 0) obj.angle += Math.PI * 2;
           }
         });
+
+        if (following && followingObject) {
+          const pos = getObjectPosition(followingObject);
+          offsetX = -pos.x * zoom;
+          offsetY = -pos.y * zoom;
+        }
       }
 
       // ========== Input Handling ==========
       canvas.addEventListener("mousedown", (e) => {
+        if (following) {
+          stopFollow();
+        }
         isDragging = true;
         lastMouse.x = e.clientX;
         lastMouse.y = e.clientY;
@@ -1372,6 +1584,9 @@
       // Touch handling
       canvas.addEventListener("touchstart", (ev) => {
         ev.preventDefault();
+        if (following) {
+          stopFollow();
+        }
         for (const t of Array.from(ev.changedTouches)) {
           ongoingTouches.push({
             identifier: t.identifier,
@@ -1448,6 +1663,9 @@
       // Wheel zoom
       canvas.addEventListener("wheel", (e) => {
         e.preventDefault();
+        if (following) {
+          stopFollow();
+        }
         const wheel = -e.deltaY * 0.001;
         const focalWorld = screenToWorld(e.clientX, e.clientY);
         const prevZoom = zoom;
@@ -1462,7 +1680,7 @@
         keys[e.key.toLowerCase()] = true;
 
         if (e.key === "ArrowUp") {
-          speed = Math.min(100, speed * 2);
+          speed = Math.min(MAX_SPEED, speed * 2);
           updateUI();
         }
         if (e.key === "ArrowDown") {
@@ -1491,6 +1709,13 @@
           paused = !paused;
           e.preventDefault();
         }
+        if (e.code === "KeyF" && selectedObject) {
+          toggleFollow(selectedObject);
+          e.preventDefault();
+        }
+        if (e.code === "Escape") {
+          stopFollow();
+        }
       });
 
       window.addEventListener(
@@ -1500,6 +1725,8 @@
 
       // Movement with keys
       function handleKeyMovement(dt) {
+        if (following) return;
+
         const camSpeed = 800 * dt * (1 / Math.max(0.05, zoom));
         if (keys["w"] || keys["arrowup"]) offsetY += camSpeed;
         if (keys["s"] || keys["arrowdown"]) offsetY -= camSpeed;
@@ -1516,7 +1743,6 @@
         const clickPos = { x: e.clientX, y: e.clientY };
         let hitObject = null;
 
-        // Check for clicks on objects
         objects.forEach((obj) => {
           if (!obj._screenPos || !obj._visualRadius) return;
 
@@ -1534,7 +1760,6 @@
           selectedObject = hitObject;
           showInfo(hitObject);
 
-          // Double click to go to object
           const now = performance.now();
           if (!canvas._lastClick) canvas._lastClick = 0;
           if (now - canvas._lastClick < 300) {
@@ -1569,7 +1794,7 @@
             obj.period_days < 10
               ? obj.period_days.toFixed(2)
               : Math.round(obj.period_days)
-          } days</div>`;
+          } дней</div>`;
         }
 
         if (obj.moons && obj.moons.length > 0) {
@@ -1577,15 +1802,29 @@
         }
 
         if (obj.habitable) {
-          infoHTML += `<div class="small" style="color:#0f0">Potentially Habitable</div>`;
+          infoHTML += `<div class="small" style="color:#0f0">Потенциально обитаема</div>`;
         }
 
-        infoHTML += `<div style="margin-top:8px"><button id="goBtn">${
-          t.goTo
-        } ${localizedName(obj)}</button></div>`;
+        const followText =
+          following && followingObject === obj ? t.stopFollow : t.follow;
+        const followClass =
+          following && followingObject === obj ? "active" : "";
+
+        infoHTML += `
+          <div style="margin-top:8px; display: flex; gap: 8px;">
+            <button id="goBtn">${t.goTo} ${localizedName(obj)}</button>
+            <button id="followBtn" class="follow-btn ${followClass}">${followText}</button>
+          </div>`;
 
         infoBox.innerHTML = infoHTML;
         document.getElementById("goBtn").onclick = () => goToObject(obj);
+        document.getElementById("followBtn").onclick = () => toggleFollow(obj);
+      }
+
+      function updateInfoBox() {
+        if (selectedObject) {
+          showInfo(selectedObject);
+        }
       }
 
       // ========== Camera Navigation ==========
@@ -1699,6 +1938,7 @@
           computeInitialZoomAndCenter();
           populateObjectList();
           selectedObject = null;
+          stopFollow();
           infoBox.style.display = "none";
           updateUI();
         }
@@ -1706,7 +1946,20 @@
 
       // ========== UI Updates ==========
       function updateUI() {
-        speedValEl.textContent = speed.toFixed(2);
+        let speedDisplay;
+        if (speed >= 1000000) {
+          speedDisplay = (speed / 1000000).toFixed(2) + "M";
+        } else if (speed >= 1000) {
+          speedDisplay = (speed / 1000).toFixed(2) + "k";
+        } else if (speed >= 100) {
+          speedDisplay = speed.toFixed(0);
+        } else if (speed >= 10) {
+          speedDisplay = speed.toFixed(1);
+        } else {
+          speedDisplay = speed.toFixed(2);
+        }
+
+        speedValEl.textContent = speedDisplay;
         zoomValEl.textContent = zoom.toFixed(4);
       }
 
@@ -1717,9 +1970,19 @@
           0
         );
         const dwarfCount = currentSystem.dwarf_planets?.length || 0;
-        objectCountEl.textContent = `Objects: ${
-          planetCount + moonCount + dwarfCount + 1
-        }`;
+        const dwarfMoonCount =
+          currentSystem.dwarf_planets?.reduce(
+            (sum, d) => sum + (d.moons?.length || 0),
+            0
+          ) || 0;
+        objectCountEl.textContent =
+          LANG === "ru"
+            ? `Объектов: ${
+                planetCount + moonCount + dwarfCount + dwarfMoonCount + 1
+              }`
+            : `Objects: ${
+                planetCount + moonCount + dwarfCount + dwarfMoonCount + 1
+              }`;
       }
 
       // ========== Main Render Loop ==========
@@ -1728,17 +1991,13 @@
         const dt = Math.min(0.06, (now - lastTS) / 1000);
         lastTS = now;
 
-        // Clear canvas
         ctx.clearRect(0, 0, W, H);
 
-        // Update objects
         updateObjects(dt);
         handleKeyMovement(dt);
 
-        // Draw everything
         drawBackground();
 
-        // Draw orbits first
         ctx.save();
         if (showOrbits) {
           objects.forEach((obj) => {
@@ -1763,10 +2022,32 @@
         }
         ctx.restore();
 
-        // Draw objects
         objects.forEach((obj) => drawObject(obj));
 
-        // Update UI
+        if (following && followingObject && followingObject._screenPos) {
+          ctx.save();
+          const pos = followingObject._screenPos;
+          const radius = Math.max(20, followingObject._visualRadius * 1.2);
+
+          const pulse = (Math.sin(performance.now() * 0.003) + 1) * 0.5;
+          ctx.strokeStyle = `rgba(0, 255, 100, ${0.3 + pulse * 0.3})`;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(pos.x, pos.y, radius + pulse * 10, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.strokeStyle = "rgba(0, 255, 100, 0.8)";
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(pos.x - 15, pos.y);
+          ctx.lineTo(pos.x + 15, pos.y);
+          ctx.moveTo(pos.x, pos.y - 15);
+          ctx.lineTo(pos.x, pos.y + 15);
+          ctx.stroke();
+
+          ctx.restore();
+        }
+
         updateUI();
         requestAnimationFrame(draw);
       }
@@ -1782,12 +2063,17 @@
       });
 
       speedUp.addEventListener("click", () => {
-        speed = Math.min(100, speed * 2);
+        speed = Math.min(MAX_SPEED, speed * 2);
         updateUI();
       });
 
       speedDown.addEventListener("click", () => {
         speed = Math.max(0.01, speed / 2);
+        updateUI();
+      });
+
+      speedMax.addEventListener("click", () => {
+        speed = MAX_SPEED;
         updateUI();
       });
 
@@ -1831,12 +2117,15 @@
         speed = 1;
         paused = false;
         selectedObject = null;
+        stopFollow();
         infoBox.style.display = "none";
         updateUI();
       });
 
       realismSelect.addEventListener("change", () => {
         realism = parseFloat(realismSelect.value);
+        // Reinitialize objects to update moon positions
+        objects = initializeSystem(currentSystem);
       });
 
       toggleStarsEl.addEventListener("change", () => {
@@ -1863,8 +2152,10 @@
 
       // ========== Language Support ==========
       function setLang(l) {
-        LANG = l in I18N ? l : "en";
+        LANG = l in I18N ? l : "ru";
         const t = I18N[LANG];
+
+        // Update all UI elements
         document.getElementById("settingsTitle").textContent = t.settingsTitle;
         document.getElementById("lblShowStars").textContent = t.lblShowStars;
         document.getElementById("lblShowOrbits").textContent = t.lblShowOrbits;
@@ -1875,9 +2166,10 @@
         document.getElementById("lblRealism").textContent = t.lblRealism;
         document.getElementById("lblSpeed").textContent = t.lblSpeed;
         document.getElementById("lblZoom").textContent = t.lblZoom;
-        document.getElementById(
-          "helpText"
-        ).innerHTML = `${t.helpText} <span class="kbd">Space</span>`;
+        document.getElementById("helpText").innerHTML =
+          LANG === "ru"
+            ? `Перемещение: drag/WASD • Скорость: ↑↓ • Пауза: <span class="kbd">Space</span> • Следовать: <span class="kbd">F</span>`
+            : `Move: drag/WASD • Speed: ↑↓ • Pause: <span class="kbd">Space</span> • Follow: <span class="kbd">F</span>`;
         document.getElementById("searchBtn").textContent = t.btnFind;
         document.getElementById("closeSettings").textContent = t.btnClose;
         document.getElementById("resetView").textContent = t.btnReset;
@@ -1886,30 +2178,83 @@
             ? "Введите название (например Земля)"
             : "Type name (e.g. Earth)";
         document.getElementById("galHint").textContent = t.galInfo || "";
+        document.getElementById("realismDesc").textContent =
+          t.realismDesc || "";
 
         // Update system select options
         const systemSelect = document.getElementById("systemSelect");
         systemSelect.innerHTML = `
-          <option value="solar">Solar System (${t.sunLabel})</option>
+          <option value="solar">${
+            LANG === "ru" ? "Солнечная система (Солнце)" : "Solar System (Sun)"
+          }</option>
           <option value="proxima">Proxima Centauri</option>
           <option value="trappist">TRAPPIST-1</option>
           <option value="kepler186">Kepler-186</option>
           <option value="kepler452">Kepler-452</option>
-          <option value="tau_ceti">Tau Ceti</option>
+          <option value="tau_ceti">${
+            LANG === "ru" ? "Тау Кита" : "Tau Ceti"
+          }</option>
           <option value="gliese667">Gliese 667C</option>
           <option value="hd_219134">HD 219134</option>
           <option value="kepler62">Kepler-62</option>
           <option value="kepler442">Kepler-442</option>
           <option value="wolf1061">Wolf 1061</option>
-          <option value="luyten">Luyten's Star</option>
+          <option value="luyten">${
+            LANG === "ru" ? "Звезда Лейтена" : "Luyten's Star"
+          }</option>
           <option value="ross128">Ross 128</option>
-          <option value="teegarden">Teegarden's Star</option>
-          <option value="kapteyn">Kapteyn's Star</option>
+          <option value="teegarden">${
+            LANG === "ru" ? "Звезда Тигардена" : "Teegarden's Star"
+          }</option>
+          <option value="kapteyn">${
+            LANG === "ru" ? "Звезда Каптейна" : "Kapteyn's Star"
+          }</option>
         `;
         systemSelect.value = "solar";
 
+        // Update realism select options
+        const realismSelect = document.getElementById("realismSelect");
+        realismSelect.innerHTML = `
+          <option value="10">${
+            LANG === "ru"
+              ? "Интерактивный (увеличенный)"
+              : "Interactive (Enlarged)"
+          }</option>
+          <option value="1">${
+            LANG === "ru"
+              ? "Реалистичный (реальный масштаб)"
+              : "Realistic (True Scale)"
+          }</option>
+          <option value="100">${
+            LANG === "ru"
+              ? "Образовательный (сильно увеличенный)"
+              : "Educational (Highly Enlarged)"
+          }</option>
+        `;
+        realismSelect.value = "10";
+
+        // Update current system name
+        currentSystemEl.textContent =
+          LANG === "ru"
+            ? `Система: ${currentSystem.name}`
+            : `System: ${currentSystem.name}`;
+
+        // Update follow status if following
+        if (following && followingObject) {
+          followedObjectEl.textContent = localizedName(followingObject);
+          followStatus.innerHTML =
+            LANG === "ru"
+              ? `Следую: <span id="followedObject">${localizedName(
+                  followingObject
+                )}</span>`
+              : `Following: <span id="followedObject">${localizedName(
+                  followingObject
+                )}</span>`;
+        }
+
         populateObjectList();
         if (selectedObject) showInfo(selectedObject);
+        updateObjectCount();
       }
 
       // ========== Mobile Controls (Joystick) ==========
@@ -1930,6 +2275,9 @@
       }
 
       function updateJoystick(clientX, clientY) {
+        if (following) {
+          stopFollow();
+        }
         const dx = clientX - joystickCenter.x;
         const dy = clientY - joystickCenter.y;
         const dist = Math.hypot(dx, dy);

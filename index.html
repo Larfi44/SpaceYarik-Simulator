@@ -284,8 +284,8 @@
         </div>
         <div style="display: flex; gap: 6px">
           <button id="speedDown">−</button><button id="speedUp">+</button>
-          <button id="speedMax" class="speed-max-btn" title="Maximum speed">
-            MAX
+          <button id="pauseBtn" class="speed-max-btn" title="Pause simulation">
+            PAUSE
           </button>
         </div>
         <div style="margin-top: 6px">
@@ -327,6 +327,10 @@
         <label
           ><input id="toggleLabels" type="checkbox" />
           <span id="lblShowLabels">Show labels</span></label
+        >
+        <label
+          ><input id="toggleElliptical" type="checkbox" checked />
+          <span id="lblElliptical">Elliptical orbits</span></label
         >
 
         <label id="lblSystem" style="margin-top: 10px">Star system</label>
@@ -413,6 +417,14 @@
     </div>
 
     <script>
+      // ========== ADMIN FEATURES (Code-only modifications) ==========
+      // These features are only accessible by modifying this code
+      // Regular users cannot change planet names or shapes through the UI
+
+      // ========== ADMIN: Custom planet names (modify in code) ==========
+      // To change planet names, edit the NAME_RU object below
+      // To change planet shapes, edit the object definitions in STAR_SYSTEMS
+
       // ========== Local Storage ==========
       const STORAGE_KEY = "spaceExplorerSettings";
 
@@ -424,6 +436,7 @@
         showOrbits: true,
         showUI: true,
         showLabels: false,
+        ellipticalOrbits: true,
         currentSystem: "solar",
         speed: 1,
         zoom: 0.2,
@@ -465,6 +478,7 @@
           lblShowOrbits: "Show Orbits",
           lblShowUI: "Show Topbar & Info",
           lblShowLabels: "Show Labels",
+          lblElliptical: "Elliptical orbits",
           lblSystem: "Star System",
           lblFind: "Find Object",
           lblRealism: "Scale Mode",
@@ -481,8 +495,12 @@
           type: "Type",
           radius: "Radius",
           distanceFrom: "Distance from",
+          distanceFromParent: "Distance from parent",
           orbitalPeriod: "Orbital period",
           moons: "Moons",
+          actualMoons: "Actual moons",
+          gravity: "Surface gravity",
+          eccentricity: "Orbital eccentricity",
           notFoundAlert: "Object not found:",
           sunLabel: "Sun",
           parentOf: "moon of",
@@ -495,6 +513,7 @@
           lblShowOrbits: "Показывать орбиты",
           lblShowUI: "Показывать панель и инфо",
           lblShowLabels: "Показывать названия",
+          lblElliptical: "Эллиптические орбиты",
           lblSystem: "Звездная система",
           lblFind: "Найти объект",
           lblRealism: "Режим масштаба",
@@ -511,8 +530,12 @@
           type: "Тип",
           radius: "Радиус",
           distanceFrom: "Расстояние от",
+          distanceFromParent: "Расстояние от родителя",
           orbitalPeriod: "Орбитальный период",
           moons: "Лун",
+          actualMoons: "Фактических лун",
+          gravity: "Сила тяжести",
+          eccentricity: "Эксцентриситет орбиты",
           notFoundAlert: "Объект не найден:",
           sunLabel: "Солнце",
           parentOf: "луна",
@@ -570,7 +593,7 @@
       const zoomValEl = document.getElementById("zoomVal");
       const speedUp = document.getElementById("speedUp");
       const speedDown = document.getElementById("speedDown");
-      const speedMax = document.getElementById("speedMax");
+      const pauseBtn = document.getElementById("pauseBtn");
       const zoomIn = document.getElementById("zoomIn");
       const zoomOut = document.getElementById("zoomOut");
       const infoBox = document.getElementById("infoBox");
@@ -584,6 +607,7 @@
       const toggleOrbitsEl = document.getElementById("toggleOrbits");
       const toggleUIEl = document.getElementById("toggleUI");
       const toggleLabelsEl = document.getElementById("toggleLabels");
+      const toggleEllipticalEl = document.getElementById("toggleElliptical");
       const searchInput = document.getElementById("searchInput");
       const searchBtn = document.getElementById("searchBtn");
       const objectList = document.getElementById("objectList");
@@ -622,6 +646,7 @@
       let showOrbits = true;
       let showUI = true;
       let showLabels = false;
+      let ellipticalOrbits = true;
 
       let currentSystem;
       let allObjects = [];
@@ -641,6 +666,8 @@
       }
 
       // ========== Star systems data ==========
+      // ADMIN: To change planet names, edit the 'name' property below
+      // ADMIN: To change planet shapes, edit the 'shapeFactor' property below (width/height ratio)
       const STAR_SYSTEMS = {
         solar: {
           name: "Solar System",
@@ -653,7 +680,11 @@
             luminosity: 1,
             mass_sol: 1,
             temperature: 5778,
-            rotationPeriod_hours: 648, // Sun rotation period in hours
+            rotationPeriod_hours: 648,
+            gravity_m_s2: 274,
+            // ADMIN: Shape factor for non-spherical objects
+            // widthFactor: 1.0 (default spherical)
+            // heightFactor: 1.0 (default spherical)
           },
           planets: [
             {
@@ -667,7 +698,16 @@
               moons: [],
               mass_earth: 0.055,
               temperature: 440,
-              rotationPeriod_hours: 1407.6, // Mercury rotation period
+              rotationPeriod_hours: 1407.6,
+              gravity_m_s2: 3.7,
+              actual_moon_count: 0,
+              // ADMIN: Orbital parameters for elliptical orbit
+              eccentricity: 0.2056,
+              argumentOfPeriapsis: 77.456, // degrees
+              inclination: 7.005, // degrees
+              // ADMIN: Shape factor - width vs height ratio
+              // widthFactor: 1.0 (default)
+              // heightFactor: 1.0 (default)
             },
             {
               id: "venus",
@@ -680,7 +720,12 @@
               moons: [],
               mass_earth: 0.815,
               temperature: 737,
-              rotationPeriod_hours: -5832.5, // Venus rotation (negative for retrograde)
+              rotationPeriod_hours: -5832.5,
+              gravity_m_s2: 8.87,
+              actual_moon_count: 0,
+              eccentricity: 0.0068,
+              argumentOfPeriapsis: 131.533,
+              inclination: 3.3946,
             },
             {
               id: "earth",
@@ -699,13 +744,27 @@
                   period_days: 27.322,
                   color: "#bfbfbf",
                   type: "moon",
-                  rotationPeriod_hours: 655.7, // Moon rotation (tidally locked)
+                  rotationPeriod_hours: 655.7,
+                  gravity_m_s2: 1.62,
+                  actual_moon_count: 0,
+                  eccentricity: 0.0549,
+                  argumentOfPeriapsis: 318.15,
+                  inclination: 5.145,
                 },
               ],
               mass_earth: 1,
               temperature: 288,
               habitable: true,
-              rotationPeriod_hours: 24, // Earth rotation
+              rotationPeriod_hours: 24,
+              gravity_m_s2: 9.807,
+              actual_moon_count: 1,
+              eccentricity: 0.0167,
+              argumentOfPeriapsis: 288.1,
+              inclination: 0.00005,
+              // ADMIN: Example of custom shape (width > height)
+              // Uncomment to make Earth wider than tall
+              // widthFactor: 1.1,
+              // heightFactor: 0.9,
             },
             {
               id: "mars",
@@ -724,7 +783,12 @@
                   period_days: 0.319,
                   color: "#ddd",
                   type: "moon",
-                  rotationPeriod_hours: 7.66, // Phobos rotation
+                  rotationPeriod_hours: 7.66,
+                  gravity_m_s2: 0.0057,
+                  actual_moon_count: 0,
+                  eccentricity: 0.0151,
+                  argumentOfPeriapsis: 150,
+                  inclination: 1.075,
                 },
                 {
                   id: "deimos",
@@ -734,12 +798,22 @@
                   period_days: 1.263,
                   color: "#ccc",
                   type: "moon",
-                  rotationPeriod_hours: 30.3, // Deimos rotation
+                  rotationPeriod_hours: 30.3,
+                  gravity_m_s2: 0.003,
+                  actual_moon_count: 0,
+                  eccentricity: 0.00033,
+                  argumentOfPeriapsis: 180,
+                  inclination: 1.793,
                 },
               ],
               mass_earth: 0.107,
               temperature: 210,
-              rotationPeriod_hours: 24.6, // Mars rotation
+              rotationPeriod_hours: 24.6,
+              gravity_m_s2: 3.721,
+              actual_moon_count: 2,
+              eccentricity: 0.0934,
+              argumentOfPeriapsis: 286.5,
+              inclination: 1.85,
             },
             {
               id: "jupiter",
@@ -758,7 +832,12 @@
                   period_days: 1.769,
                   color: "#ffcc66",
                   type: "moon",
-                  rotationPeriod_hours: 42.5, // Io rotation
+                  rotationPeriod_hours: 42.5,
+                  gravity_m_s2: 1.796,
+                  actual_moon_count: 0,
+                  eccentricity: 0.0041,
+                  argumentOfPeriapsis: 350,
+                  inclination: 0.04,
                 },
                 {
                   id: "europa",
@@ -768,7 +847,12 @@
                   period_days: 3.551,
                   color: "#cfe3ff",
                   type: "moon",
-                  rotationPeriod_hours: 85.2, // Europa rotation
+                  rotationPeriod_hours: 85.2,
+                  gravity_m_s2: 1.315,
+                  actual_moon_count: 0,
+                  eccentricity: 0.0094,
+                  argumentOfPeriapsis: 10,
+                  inclination: 0.47,
                 },
                 {
                   id: "ganymede",
@@ -778,7 +862,12 @@
                   period_days: 7.154,
                   color: "#a9a9a9",
                   type: "moon",
-                  rotationPeriod_hours: 171.7, // Ganymede rotation
+                  rotationPeriod_hours: 171.7,
+                  gravity_m_s2: 1.428,
+                  actual_moon_count: 0,
+                  eccentricity: 0.0013,
+                  argumentOfPeriapsis: 20,
+                  inclination: 0.2,
                 },
                 {
                   id: "callisto",
@@ -788,12 +877,103 @@
                   period_days: 16.689,
                   color: "#d0cfcf",
                   type: "moon",
-                  rotationPeriod_hours: 400.5, // Callisto rotation
+                  rotationPeriod_hours: 400.5,
+                  gravity_m_s2: 1.235,
+                  actual_moon_count: 0,
+                  eccentricity: 0.0074,
+                  argumentOfPeriapsis: 30,
+                  inclination: 0.192,
+                },
+                // ADMIN: Added new moons
+                {
+                  id: "rhea",
+                  name: "Rhea",
+                  radius_km: 763.8,
+                  distance_km: 527040,
+                  period_days: 4.518,
+                  color: "#cccccc",
+                  type: "moon",
+                  rotationPeriod_hours: 108.4,
+                  gravity_m_s2: 0.264,
+                  actual_moon_count: 0,
+                  eccentricity: 0.001,
+                  argumentOfPeriapsis: 45,
+                  inclination: 0.345,
+                },
+                {
+                  id: "iapetus",
+                  name: "Iapetus",
+                  radius_km: 734.5,
+                  distance_km: 3560820,
+                  period_days: 79.32,
+                  color: "#999999",
+                  type: "moon",
+                  rotationPeriod_hours: 1904,
+                  gravity_m_s2: 0.223,
+                  actual_moon_count: 0,
+                  eccentricity: 0.0286,
+                  argumentOfPeriapsis: 60,
+                  inclination: 7.52,
+                },
+                {
+                  id: "dione",
+                  name: "Dione",
+                  radius_km: 561.4,
+                  distance_km: 377396,
+                  period_days: 2.737,
+                  color: "#eeeeee",
+                  type: "moon",
+                  rotationPeriod_hours: 65.7,
+                  gravity_m_s2: 0.232,
+                  actual_moon_count: 0,
+                  eccentricity: 0.0022,
+                  argumentOfPeriapsis: 75,
+                  inclination: 0.019,
+                },
+                {
+                  id: "tethys",
+                  name: "Tethys",
+                  radius_km: 531.1,
+                  distance_km: 294619,
+                  period_days: 1.888,
+                  color: "#f0f0f0",
+                  type: "moon",
+                  rotationPeriod_hours: 45.3,
+                  gravity_m_s2: 0.145,
+                  actual_moon_count: 0,
+                  eccentricity: 0.0001,
+                  argumentOfPeriapsis: 90,
+                  inclination: 1.12,
+                },
+                {
+                  id: "mimas",
+                  name: "Mimas",
+                  radius_km: 198.2,
+                  distance_km: 185520,
+                  period_days: 0.942,
+                  color: "#dddddd",
+                  type: "moon",
+                  rotationPeriod_hours: 22.6,
+                  gravity_m_s2: 0.064,
+                  actual_moon_count: 0,
+                  eccentricity: 0.0196,
+                  argumentOfPeriapsis: 105,
+                  inclination: 1.574,
                 },
               ],
               mass_earth: 317.8,
               temperature: 165,
-              rotationPeriod_hours: 9.9, // Jupiter rotation
+              rotationPeriod_hours: 9.9,
+              gravity_m_s2: 24.79,
+              actual_moon_count: 95,
+              eccentricity: 0.0489,
+              argumentOfPeriapsis: 273.867,
+              inclination: 1.304,
+              // ADMIN: Example of custom shape (height > width)
+              // Jupiter is oblate due to fast rotation
+              // Uncomment to make Jupiter taller than wide
+              // widthFactor: 0.9,
+              // heightFactor: 1.1,
             },
             {
               id: "saturn",
@@ -812,7 +992,12 @@
                   period_days: 15.945,
                   color: "#f2c98f",
                   type: "moon",
-                  rotationPeriod_hours: 382.7, // Titan rotation
+                  rotationPeriod_hours: 382.7,
+                  gravity_m_s2: 1.352,
+                  actual_moon_count: 0,
+                  eccentricity: 0.0288,
+                  argumentOfPeriapsis: 120,
+                  inclination: 0.33,
                 },
                 {
                   id: "enceladus",
@@ -822,12 +1007,24 @@
                   period_days: 1.37,
                   color: "#eef2f8",
                   type: "moon",
-                  rotationPeriod_hours: 32.9, // Enceladus rotation
+                  rotationPeriod_hours: 32.9,
+                  gravity_m_s2: 0.113,
+                  actual_moon_count: 0,
+                  eccentricity: 0.0047,
+                  argumentOfPeriapsis: 135,
+                  inclination: 0.009,
                 },
               ],
               mass_earth: 95.2,
               temperature: 134,
-              rotationPeriod_hours: 10.7, // Saturn rotation
+              rotationPeriod_hours: 10.7,
+              gravity_m_s2: 10.44,
+              actual_moon_count: 146,
+              eccentricity: 0.0565,
+              argumentOfPeriapsis: 339.392,
+              inclination: 2.485,
+              widthFactor: 1.7,
+              heightFactor: 1,
             },
             {
               id: "uranus",
@@ -846,7 +1043,12 @@
                   period_days: 8.706,
                   color: "#cfe7f2",
                   type: "moon",
-                  rotationPeriod_hours: 208.9, // Titania rotation
+                  rotationPeriod_hours: 208.9,
+                  gravity_m_s2: 0.379,
+                  actual_moon_count: 0,
+                  eccentricity: 0.0011,
+                  argumentOfPeriapsis: 150,
+                  inclination: 0.34,
                 },
                 {
                   id: "oberon",
@@ -856,12 +1058,68 @@
                   period_days: 13.46,
                   color: "#a7c1c9",
                   type: "moon",
-                  rotationPeriod_hours: 323.0, // Oberon rotation
+                  rotationPeriod_hours: 323.0,
+                  gravity_m_s2: 0.347,
+                  actual_moon_count: 0,
+                  eccentricity: 0.0014,
+                  argumentOfPeriapsis: 165,
+                  inclination: 0.1,
+                },
+                // ADMIN: Added new moons
+                {
+                  id: "umbriel",
+                  name: "Umbriel",
+                  radius_km: 584.7,
+                  distance_km: 266000,
+                  period_days: 4.144,
+                  color: "#666666",
+                  type: "moon",
+                  rotationPeriod_hours: 99.5,
+                  gravity_m_s2: 0.2,
+                  actual_moon_count: 0,
+                  eccentricity: 0.0039,
+                  argumentOfPeriapsis: 180,
+                  inclination: 0.36,
+                },
+                {
+                  id: "ariel",
+                  name: "Ariel",
+                  radius_km: 578.9,
+                  distance_km: 191020,
+                  period_days: 2.52,
+                  color: "#aaaaaa",
+                  type: "moon",
+                  rotationPeriod_hours: 60.5,
+                  gravity_m_s2: 0.27,
+                  actual_moon_count: 0,
+                  eccentricity: 0.0012,
+                  argumentOfPeriapsis: 195,
+                  inclination: 0.31,
+                },
+                {
+                  id: "miranda",
+                  name: "Miranda",
+                  radius_km: 235.8,
+                  distance_km: 129390,
+                  period_days: 1.413,
+                  color: "#888888",
+                  type: "moon",
+                  rotationPeriod_hours: 33.9,
+                  gravity_m_s2: 0.079,
+                  actual_moon_count: 0,
+                  eccentricity: 0.0013,
+                  argumentOfPeriapsis: 210,
+                  inclination: 4.338,
                 },
               ],
               mass_earth: 14.5,
               temperature: 76,
-              rotationPeriod_hours: -17.2, // Uranus rotation (negative for retrograde)
+              rotationPeriod_hours: -17.2,
+              gravity_m_s2: 8.87,
+              actual_moon_count: 28,
+              eccentricity: 0.0472,
+              argumentOfPeriapsis: 96.998857,
+              inclination: 0.772,
             },
             {
               id: "neptune",
@@ -880,12 +1138,53 @@
                   period_days: -5.877,
                   color: "#e6eefc",
                   type: "moon",
-                  rotationPeriod_hours: 141.0, // Triton rotation
+                  rotationPeriod_hours: 141.0,
+                  gravity_m_s2: 0.779,
+                  actual_moon_count: 0,
+                  eccentricity: 0.000016,
+                  argumentOfPeriapsis: 225,
+                  inclination: 156.865,
+                },
+                // ADMIN: Added new moons
+                {
+                  id: "proteus",
+                  name: "Proteus",
+                  radius_km: 210,
+                  distance_km: 117647,
+                  period_days: 1.122,
+                  color: "#cccccc",
+                  type: "moon",
+                  rotationPeriod_hours: 26.9,
+                  gravity_m_s2: 0.07,
+                  actual_moon_count: 0,
+                  eccentricity: 0.0005,
+                  argumentOfPeriapsis: 240,
+                  inclination: 0.075,
+                },
+                {
+                  id: "nereid",
+                  name: "Nereid",
+                  radius_km: 170,
+                  distance_km: 5513400,
+                  period_days: 360.13,
+                  color: "#999999",
+                  type: "moon",
+                  rotationPeriod_hours: 8643,
+                  gravity_m_s2: 0.071,
+                  actual_moon_count: 0,
+                  eccentricity: 0.7507,
+                  argumentOfPeriapsis: 255,
+                  inclination: 7.23,
                 },
               ],
               mass_earth: 17.1,
               temperature: 72,
-              rotationPeriod_hours: 16.1, // Neptune rotation
+              rotationPeriod_hours: 16.1,
+              gravity_m_s2: 11.15,
+              actual_moon_count: 16,
+              eccentricity: 0.0086,
+              argumentOfPeriapsis: 273.24966,
+              inclination: 1.767975,
             },
           ],
           dwarf_planets: [
@@ -900,7 +1199,12 @@
               moons: [],
               mass_earth: 0.00016,
               temperature: 167,
-              rotationPeriod_hours: 9.1, // Ceres rotation
+              rotationPeriod_hours: 9.1,
+              gravity_m_s2: 0.27,
+              actual_moon_count: 0,
+              eccentricity: 0.0758,
+              argumentOfPeriapsis: 73.597,
+              inclination: 10.593,
             },
             {
               id: "pluto",
@@ -919,12 +1223,22 @@
                   period_days: 6.387,
                   color: "#aaa",
                   type: "moon",
-                  rotationPeriod_hours: 153.3, // Charon rotation
+                  rotationPeriod_hours: 153.3,
+                  gravity_m_s2: 0.288,
+                  actual_moon_count: 0,
+                  eccentricity: 0.0022,
+                  argumentOfPeriapsis: 270,
+                  inclination: 0.001,
                 },
               ],
               mass_earth: 0.0022,
               temperature: 44,
-              rotationPeriod_hours: -153.3, // Pluto rotation (tidally locked with Charon)
+              rotationPeriod_hours: -153.3,
+              gravity_m_s2: 0.62,
+              actual_moon_count: 5,
+              eccentricity: 0.2488,
+              argumentOfPeriapsis: 113.834,
+              inclination: 17.16,
             },
             {
               id: "haumea",
@@ -937,7 +1251,15 @@
               moons: [],
               mass_earth: 0.00066,
               temperature: 50,
-              rotationPeriod_hours: 3.9, // Haumea rotation (very fast)
+              rotationPeriod_hours: 3.9,
+              gravity_m_s2: 0.401,
+              actual_moon_count: 2,
+              eccentricity: 0.1887,
+              argumentOfPeriapsis: 239.18,
+              inclination: 28.19,
+              // ADMIN: Haumea is very elongated (ellipsoid)
+              // widthFactor: 1.8,  // Much wider
+              // heightFactor: 0.6, // Much shorter
             },
             {
               id: "makemake",
@@ -950,7 +1272,12 @@
               moons: [],
               mass_earth: 0.00053,
               temperature: 40,
-              rotationPeriod_hours: 22.5, // Makemake rotation
+              rotationPeriod_hours: 22.5,
+              gravity_m_s2: 0.5,
+              actual_moon_count: 1,
+              eccentricity: 0.1558,
+              argumentOfPeriapsis: 294.834,
+              inclination: 29.00685,
             },
             {
               id: "eris",
@@ -963,7 +1290,12 @@
               moons: [],
               mass_earth: 0.0028,
               temperature: 30,
-              rotationPeriod_hours: 25.9, // Eris rotation
+              rotationPeriod_hours: 25.9,
+              gravity_m_s2: 0.82,
+              actual_moon_count: 1,
+              eccentricity: 0.4407,
+              argumentOfPeriapsis: 150.977,
+              inclination: 44.0445,
             },
             {
               id: "sedna",
@@ -976,7 +1308,67 @@
               moons: [],
               mass_earth: 0.00028,
               temperature: 12,
-              rotationPeriod_hours: 10.3, // Sedna rotation
+              rotationPeriod_hours: 10.3,
+              gravity_m_s2: 0.33,
+              actual_moon_count: 0,
+              eccentricity: 0.849,
+              argumentOfPeriapsis: 311.552,
+              inclination: 11.9307,
+            },
+            // ADMIN: Added new dwarf planets
+            {
+              id: "gonggong",
+              name: "Gonggong",
+              radius_km: 615,
+              distance_au: 67.3,
+              period_days: 204100,
+              color: "#996633",
+              type: "dwarf",
+              moons: [],
+              mass_earth: 0.0027,
+              temperature: 30,
+              rotationPeriod_hours: 44.5,
+              gravity_m_s2: 0.39,
+              actual_moon_count: 1,
+              eccentricity: 0.5036,
+              argumentOfPeriapsis: 207.5,
+              inclination: 30.6,
+            },
+            {
+              id: "quaoar",
+              name: "Quaoar",
+              radius_km: 555,
+              distance_au: 43.6,
+              period_days: 104347,
+              color: "#cc9966",
+              type: "dwarf",
+              moons: [],
+              mass_earth: 0.0002,
+              temperature: 44,
+              rotationPeriod_hours: 17.68,
+              gravity_m_s2: 0.276,
+              actual_moon_count: 1,
+              eccentricity: 0.035,
+              argumentOfPeriapsis: 147.5,
+              inclination: 8,
+            },
+            {
+              id: "orcus",
+              name: "Orcus",
+              radius_km: 458,
+              distance_au: 39.2,
+              period_days: 89987,
+              color: "#aaaaaa",
+              type: "dwarf",
+              moons: [],
+              mass_earth: 0.0001,
+              temperature: 45,
+              rotationPeriod_hours: 13.18,
+              gravity_m_s2: 0.27,
+              actual_moon_count: 1,
+              eccentricity: 0.227,
+              argumentOfPeriapsis: 72.3,
+              inclination: 20.6,
             },
           ],
         },
@@ -991,7 +1383,8 @@
             luminosity: 0.0017,
             mass_sol: 0.12,
             temperature: 3042,
-            rotationPeriod_hours: 500, // Estimated
+            rotationPeriod_hours: 500,
+            gravity_m_s2: 2740,
           },
           planets: [
             {
@@ -1006,7 +1399,12 @@
               mass_earth: 1.27,
               temperature: 234,
               habitable: true,
-              rotationPeriod_hours: 100, // Estimated
+              rotationPeriod_hours: 100,
+              gravity_m_s2: 10.2,
+              actual_moon_count: 0,
+              eccentricity: 0.109,
+              argumentOfPeriapsis: 310,
+              inclination: 0.0,
             },
             {
               id: "proxima_c",
@@ -1019,7 +1417,12 @@
               moons: [],
               mass_earth: 7,
               temperature: 39,
-              rotationPeriod_hours: 120, // Estimated
+              rotationPeriod_hours: 120,
+              gravity_m_s2: 14.5,
+              actual_moon_count: 0,
+              eccentricity: 0.04,
+              argumentOfPeriapsis: 20,
+              inclination: 0.0,
             },
           ],
         },
@@ -1034,7 +1437,8 @@
             luminosity: 0.0005,
             mass_sol: 0.089,
             temperature: 2550,
-            rotationPeriod_hours: 100, // Estimated
+            rotationPeriod_hours: 100,
+            gravity_m_s2: 2740,
           },
           planets: [
             {
@@ -1048,7 +1452,12 @@
               moons: [],
               mass_earth: 0.85,
               temperature: 400,
-              rotationPeriod_hours: 36, // Estimated
+              rotationPeriod_hours: 36,
+              gravity_m_s2: 6.8,
+              actual_moon_count: 0,
+              eccentricity: 0.006,
+              argumentOfPeriapsis: 0,
+              inclination: 0.0,
             },
             {
               id: "trappist1c",
@@ -1061,7 +1470,12 @@
               moons: [],
               mass_earth: 1.38,
               temperature: 342,
-              rotationPeriod_hours: 58, // Estimated
+              rotationPeriod_hours: 58,
+              gravity_m_s2: 10.0,
+              actual_moon_count: 0,
+              eccentricity: 0.006,
+              argumentOfPeriapsis: 0,
+              inclination: 0.0,
             },
             {
               id: "trappist1d",
@@ -1075,7 +1489,12 @@
               mass_earth: 0.41,
               temperature: 288,
               habitable: true,
-              rotationPeriod_hours: 97, // Estimated
+              rotationPeriod_hours: 97,
+              gravity_m_s2: 5.0,
+              actual_moon_count: 0,
+              eccentricity: 0.008,
+              argumentOfPeriapsis: 0,
+              inclination: 0.0,
             },
             {
               id: "trappist1e",
@@ -1089,7 +1508,12 @@
               mass_earth: 0.62,
               temperature: 251,
               habitable: true,
-              rotationPeriod_hours: 146, // Estimated
+              rotationPeriod_hours: 146,
+              gravity_m_s2: 6.6,
+              actual_moon_count: 0,
+              eccentricity: 0.005,
+              argumentOfPeriapsis: 0,
+              inclination: 0.0,
             },
             {
               id: "trappist1f",
@@ -1103,7 +1527,12 @@
               mass_earth: 0.68,
               temperature: 219,
               habitable: true,
-              rotationPeriod_hours: 221, // Estimated
+              rotationPeriod_hours: 221,
+              gravity_m_s2: 6.4,
+              actual_moon_count: 0,
+              eccentricity: 0.01,
+              argumentOfPeriapsis: 0,
+              inclination: 0.0,
             },
             {
               id: "trappist1g",
@@ -1117,7 +1546,12 @@
               mass_earth: 1.34,
               temperature: 199,
               habitable: true,
-              rotationPeriod_hours: 296, // Estimated
+              rotationPeriod_hours: 296,
+              gravity_m_s2: 10.1,
+              actual_moon_count: 0,
+              eccentricity: 0.002,
+              argumentOfPeriapsis: 0,
+              inclination: 0.0,
             },
             {
               id: "trappist1h",
@@ -1130,7 +1564,12 @@
               moons: [],
               mass_earth: 0.33,
               temperature: 173,
-              rotationPeriod_hours: 451, // Estimated
+              rotationPeriod_hours: 451,
+              gravity_m_s2: 3.6,
+              actual_moon_count: 0,
+              eccentricity: 0.005,
+              argumentOfPeriapsis: 0,
+              inclination: 0.0,
             },
           ],
         },
@@ -1145,7 +1584,8 @@
             luminosity: 0.041,
             mass_sol: 0.54,
             temperature: 3788,
-            rotationPeriod_hours: 400, // Estimated
+            rotationPeriod_hours: 400,
+            gravity_m_s2: 2740,
           },
           planets: [
             {
@@ -1160,7 +1600,12 @@
               mass_earth: 1.4,
               temperature: 188,
               habitable: true,
-              rotationPeriod_hours: 60, // Estimated
+              rotationPeriod_hours: 60,
+              gravity_m_s2: 11.2,
+              actual_moon_count: 0,
+              eccentricity: 0.04,
+              argumentOfPeriapsis: 0,
+              inclination: 0.0,
             },
           ],
         },
@@ -1175,7 +1620,8 @@
             luminosity: 126000,
             mass_sol: 11.6,
             temperature: 3500,
-            rotationPeriod_hours: 10000, // Very slow rotation
+            rotationPeriod_hours: 10000,
+            gravity_m_s2: 2740,
           },
           planets: [
             {
@@ -1189,7 +1635,12 @@
               moons: [],
               mass_earth: 320,
               temperature: 1200,
-              rotationPeriod_hours: 20, // Estimated
+              rotationPeriod_hours: 20,
+              gravity_m_s2: 25.0,
+              actual_moon_count: 0,
+              eccentricity: 0.2,
+              argumentOfPeriapsis: 0,
+              inclination: 0.0,
             },
           ],
         },
@@ -1204,7 +1655,8 @@
             luminosity: 25.4,
             mass_sol: 2.02,
             temperature: 9940,
-            rotationPeriod_hours: 50, // Fast rotation
+            rotationPeriod_hours: 50,
+            gravity_m_s2: 2740,
           },
           planets: [
             {
@@ -1218,7 +1670,12 @@
               moons: [],
               mass_earth: 2.3,
               temperature: 900,
-              rotationPeriod_hours: 48, // Estimated
+              rotationPeriod_hours: 48,
+              gravity_m_s2: 14.0,
+              actual_moon_count: 0,
+              eccentricity: 0.6,
+              argumentOfPeriapsis: 0,
+              inclination: 0.0,
             },
           ],
         },
@@ -1233,7 +1690,8 @@
             luminosity: 40.12,
             mass_sol: 2.135,
             temperature: 9602,
-            rotationPeriod_hours: 12.5, // Very fast rotation
+            rotationPeriod_hours: 12.5,
+            gravity_m_s2: 2740,
           },
           planets: [
             {
@@ -1247,7 +1705,12 @@
               moons: [],
               mass_earth: 5.7,
               temperature: 1500,
-              rotationPeriod_hours: 10, // Estimated
+              rotationPeriod_hours: 10,
+              gravity_m_s2: 16.0,
+              actual_moon_count: 0,
+              eccentricity: 0.2,
+              argumentOfPeriapsis: 0,
+              inclination: 0.0,
             },
           ],
         },
@@ -1262,7 +1725,8 @@
             luminosity: 170,
             mass_sol: 1.08,
             temperature: 4286,
-            rotationPeriod_hours: 300, // Estimated
+            rotationPeriod_hours: 300,
+            gravity_m_s2: 2740,
           },
           planets: [
             {
@@ -1276,7 +1740,12 @@
               moons: [],
               mass_earth: 150,
               temperature: 450,
-              rotationPeriod_hours: 24, // Estimated
+              rotationPeriod_hours: 24,
+              gravity_m_s2: 12.0,
+              actual_moon_count: 0,
+              eccentricity: 0.3,
+              argumentOfPeriapsis: 0,
+              inclination: 0.0,
             },
           ],
         },
@@ -1291,7 +1760,8 @@
             luminosity: 78.5,
             mass_sol: 2.57,
             temperature: 4970,
-            rotationPeriod_hours: 250, // Estimated
+            rotationPeriod_hours: 250,
+            gravity_m_s2: 2740,
           },
           planets: [
             {
@@ -1305,7 +1775,12 @@
               moons: [],
               mass_earth: 85,
               temperature: 300,
-              rotationPeriod_hours: 30, // Estimated
+              rotationPeriod_hours: 30,
+              gravity_m_s2: 8.5,
+              actual_moon_count: 0,
+              eccentricity: 0.1,
+              argumentOfPeriapsis: 0,
+              inclination: 0.0,
             },
           ],
         },
@@ -1320,7 +1795,8 @@
             luminosity: 120000,
             mass_sol: 21,
             temperature: 12100,
-            rotationPeriod_hours: 150, // Estimated
+            rotationPeriod_hours: 150,
+            gravity_m_s2: 2740,
           },
           planets: [
             {
@@ -1334,7 +1810,12 @@
               moons: [],
               mass_earth: 420,
               temperature: 200,
-              rotationPeriod_hours: 40, // Estimated
+              rotationPeriod_hours: 40,
+              gravity_m_s2: 20.0,
+              actual_moon_count: 0,
+              eccentricity: 0.15,
+              argumentOfPeriapsis: 0,
+              inclination: 0.0,
             },
           ],
         },
@@ -1349,7 +1830,8 @@
             luminosity: 10700,
             mass_sol: 8.0,
             temperature: 7350,
-            rotationPeriod_hours: 200, // Estimated
+            rotationPeriod_hours: 200,
+            gravity_m_s2: 2740,
           },
           planets: [
             {
@@ -1363,7 +1845,12 @@
               moons: [],
               mass_earth: 180,
               temperature: 350,
-              rotationPeriod_hours: 35, // Estimated
+              rotationPeriod_hours: 35,
+              gravity_m_s2: 15.0,
+              actual_moon_count: 0,
+              eccentricity: 0.2,
+              argumentOfPeriapsis: 0,
+              inclination: 0.0,
             },
           ],
         },
@@ -1378,7 +1865,8 @@
             luminosity: 1.519,
             mass_sol: 1.1,
             temperature: 5790,
-            rotationPeriod_hours: 600, // Estimated
+            rotationPeriod_hours: 600,
+            gravity_m_s2: 2740,
           },
           planets: [
             {
@@ -1392,7 +1880,12 @@
               moons: [],
               mass_earth: 1.13,
               temperature: 1200,
-              rotationPeriod_hours: 77, // Estimated
+              rotationPeriod_hours: 77,
+              gravity_m_s2: 7.1,
+              actual_moon_count: 0,
+              eccentricity: 0.24,
+              argumentOfPeriapsis: 0,
+              inclination: 0.0,
             },
             {
               id: "alpha_centauri_c",
@@ -1406,7 +1899,12 @@
               mass_earth: 7.5,
               temperature: 280,
               habitable: true,
-              rotationPeriod_hours: 108, // Estimated
+              rotationPeriod_hours: 108,
+              gravity_m_s2: 17.0,
+              actual_moon_count: 0,
+              eccentricity: 0.12,
+              argumentOfPeriapsis: 0,
+              inclination: 0.0,
             },
           ],
         },
@@ -1421,7 +1919,8 @@
             luminosity: 6.93,
             mass_sol: 1.499,
             temperature: 6530,
-            rotationPeriod_hours: 400, // Estimated
+            rotationPeriod_hours: 400,
+            gravity_m_s2: 2740,
           },
           planets: [
             {
@@ -1435,7 +1934,12 @@
               moons: [],
               mass_earth: 25,
               temperature: 180,
-              rotationPeriod_hours: 28, // Estimated
+              rotationPeriod_hours: 28,
+              gravity_m_s2: 7.0,
+              actual_moon_count: 0,
+              eccentricity: 0.1,
+              argumentOfPeriapsis: 0,
+              inclination: 0.0,
             },
           ],
         },
@@ -1483,6 +1987,7 @@
             mass_sol: 0.5 + Math.random() * 0.8,
             temperature: 3500 + Math.random() * 3500,
             rotationPeriod_hours: 100 + Math.random() * 500,
+            gravity_m_s2: 2740,
           },
           planets: Array.from({
             length: 3 + Math.floor(Math.random() * 4),
@@ -1499,11 +2004,16 @@
             temperature: 200 + Math.random() * 200,
             habitable: Math.random() > 0.8,
             rotationPeriod_hours: 10 + Math.random() * 100,
+            gravity_m_s2: 5 + Math.random() * 20,
+            actual_moon_count: Math.floor(Math.random() * 5),
+            eccentricity: Math.random() * 0.3,
+            argumentOfPeriapsis: Math.random() * 360,
+            inclination: Math.random() * 10,
           })),
         };
       });
 
-      // Initialize objects
+      // ========== Initialize objects with REAL elliptical orbits ==========
       function initializeSystem(system) {
         currentSystem = system;
         const objects = [];
@@ -1512,36 +2022,56 @@
         const star = { ...system.star };
         star.angle = 0;
         star.angularSpeed = 0;
-        star.rotation = Math.random() * Math.PI * 2; // Initial rotation
+        star.rotation = Math.random() * Math.PI * 2;
         star.x = 0;
         star.y = 0;
         star.isStar = true;
         objects.push(star);
 
-        // Add planets
+        // Add planets with REAL orbital parameters
         system.planets.forEach((planet) => {
           const p = { ...planet };
-          p.angle = Math.random() * Math.PI * 2;
+          // Convert degrees to radians for orbital parameters
+          p.argumentOfPeriapsisRad =
+            ((p.argumentOfPeriapsis || 0) * Math.PI) / 180;
+          p.inclinationRad = ((p.inclination || 0) * Math.PI) / 180;
+
+          // Initialize orbital position
+          p.trueAnomaly = Math.random() * Math.PI * 2;
+          p.meanAnomaly = calculateMeanAnomaly(
+            p.trueAnomaly,
+            p.eccentricity || 0
+          );
+
           p.angularSpeed =
             p.period_days && p.period_days !== 0
               ? (2 * Math.PI) / (p.period_days * 86400)
               : 0;
           p.distance_km = p.distance_au * AU_TO_KM;
           p.isPlanet = true;
-          p.rotation = Math.random() * Math.PI * 2; // Initial rotation
+          p.rotation = Math.random() * Math.PI * 2;
           objects.push(p);
 
-          // Add moons
+          // Add moons with REAL orbital parameters
           p.moons.forEach((moon) => {
             const m = { ...moon };
-            m.angle = Math.random() * Math.PI * 2;
+            m.argumentOfPeriapsisRad =
+              ((m.argumentOfPeriapsis || 0) * Math.PI) / 180;
+            m.inclinationRad = ((m.inclination || 0) * Math.PI) / 180;
+
+            m.trueAnomaly = Math.random() * Math.PI * 2;
+            m.meanAnomaly = calculateMeanAnomaly(
+              m.trueAnomaly,
+              m.eccentricity || 0
+            );
+
             m.angularSpeed =
               m.period_days && m.period_days !== 0
                 ? (2 * Math.PI) / (m.period_days * 86400)
                 : 0;
             m.isMoon = true;
             m.parent = p;
-            m.rotation = Math.random() * Math.PI * 2; // Initial rotation
+            m.rotation = Math.random() * Math.PI * 2;
             objects.push(m);
           });
         });
@@ -1550,28 +2080,46 @@
         if (system.dwarf_planets) {
           system.dwarf_planets.forEach((dwarf) => {
             const d = { ...dwarf };
-            d.angle = Math.random() * Math.PI * 2;
+            d.argumentOfPeriapsisRad =
+              ((d.argumentOfPeriapsis || 0) * Math.PI) / 180;
+            d.inclinationRad = ((d.inclination || 0) * Math.PI) / 180;
+
+            d.trueAnomaly = Math.random() * Math.PI * 2;
+            d.meanAnomaly = calculateMeanAnomaly(
+              d.trueAnomaly,
+              d.eccentricity || 0
+            );
+
             d.angularSpeed =
               d.period_days && d.period_days !== 0
                 ? (2 * Math.PI) / (d.period_days * 86400)
                 : 0;
             d.distance_km = d.distance_au * AU_TO_KM;
             d.isDwarf = true;
-            d.rotation = Math.random() * Math.PI * 2; // Initial rotation
+            d.rotation = Math.random() * Math.PI * 2;
             objects.push(d);
 
             // Add dwarf planet moons
             if (d.moons) {
               d.moons.forEach((moon) => {
                 const m = { ...moon };
-                m.angle = Math.random() * Math.PI * 2;
+                m.argumentOfPeriapsisRad =
+                  ((m.argumentOfPeriapsis || 0) * Math.PI) / 180;
+                m.inclinationRad = ((m.inclination || 0) * Math.PI) / 180;
+
+                m.trueAnomaly = Math.random() * Math.PI * 2;
+                m.meanAnomaly = calculateMeanAnomaly(
+                  m.trueAnomaly,
+                  m.eccentricity || 0
+                );
+
                 m.angularSpeed =
                   m.period_days && m.period_days !== 0
                     ? (2 * Math.PI) / (m.period_days * 86400)
                     : 0;
                 m.isMoon = true;
                 m.parent = d;
-                m.rotation = Math.random() * Math.PI * 2; // Initial rotation
+                m.rotation = Math.random() * Math.PI * 2;
                 objects.push(m);
               });
             }
@@ -1585,13 +2133,58 @@
             ? `Система: ${currentSystem.name}`
             : `System: ${currentSystem.name}`;
 
-        objects.forEach((obj) => {
-          if (!obj.isStar) {
-            obj.angle = Math.random() * Math.PI * 2;
-          }
-        });
-
         return objects;
+      }
+
+      // ========== REAL orbital mechanics functions ==========
+      function calculateMeanAnomaly(trueAnomaly, eccentricity) {
+        if (eccentricity === 0) return trueAnomaly;
+
+        // Convert true anomaly to eccentric anomaly
+        const E =
+          2 *
+          Math.atan(
+            Math.sqrt((1 - eccentricity) / (1 + eccentricity)) *
+              Math.tan(trueAnomaly / 2)
+          );
+
+        // Convert eccentric anomaly to mean anomaly
+        const M = E - eccentricity * Math.sin(E);
+        return M;
+      }
+
+      function calculateTrueAnomaly(
+        meanAnomaly,
+        eccentricity,
+        iterations = 50
+      ) {
+        if (eccentricity === 0) return meanAnomaly;
+
+        // Solve Kepler's equation: M = E - e*sin(E)
+        let E = meanAnomaly;
+        for (let i = 0; i < iterations; i++) {
+          const delta =
+            (E - eccentricity * Math.sin(E) - meanAnomaly) /
+            (1 - eccentricity * Math.cos(E));
+          E -= delta;
+          if (Math.abs(delta) < 1e-12) break;
+        }
+
+        // Convert eccentric anomaly to true anomaly
+        const nu =
+          2 *
+          Math.atan(
+            Math.sqrt((1 + eccentricity) / (1 - eccentricity)) * Math.tan(E / 2)
+          );
+        return nu;
+      }
+
+      function getOrbitalDistance(semiMajorAxis, eccentricity, trueAnomaly) {
+        if (eccentricity === 0) return semiMajorAxis;
+        return (
+          (semiMajorAxis * (1 - eccentricity * eccentricity)) /
+          (1 + eccentricity * Math.cos(trueAnomaly))
+        );
       }
 
       let objects = initializeSystem(STAR_SYSTEMS.solar);
@@ -1601,7 +2194,7 @@
         return au * AU_TO_KM * BASE_SCALE;
       }
 
-      // Get position of an object
+      // ========== Get position with REAL elliptical orbits ==========
       function getObjectPosition(obj) {
         if (obj.isStar) {
           return { x: 0, y: 0 };
@@ -1609,7 +2202,10 @@
 
         let centerX = 0,
           centerY = 0;
-        let orbitRadius = 0;
+        let trueAnomaly = obj.trueAnomaly || 0;
+        let eccentricity = obj.eccentricity || 0;
+        let semiMajorAxis = 0;
+        let argumentOfPeriapsis = obj.argumentOfPeriapsisRad || 0;
 
         if (obj.isMoon) {
           const parentPos = getObjectPosition(obj.parent);
@@ -1617,15 +2213,32 @@
           centerY = parentPos.y;
           const moonDistanceScale =
             realism === 1 ? 8 : realism === 10 ? 20 : 30;
-          orbitRadius = (obj.distance_km || 0) * BASE_SCALE * moonDistanceScale;
+          semiMajorAxis =
+            (obj.distance_km || 0) * BASE_SCALE * moonDistanceScale;
         } else {
-          orbitRadius = auToWorld(obj.distance_au || 0);
+          semiMajorAxis = auToWorld(obj.distance_au || 0);
         }
 
-        return {
-          x: centerX + Math.cos(obj.angle) * orbitRadius,
-          y: centerY + Math.sin(obj.angle) * orbitRadius,
-        };
+        // Calculate position for REAL elliptical orbit
+        if (ellipticalOrbits && eccentricity > 0) {
+          const r = getOrbitalDistance(
+            semiMajorAxis,
+            eccentricity,
+            trueAnomaly
+          );
+          const angle = trueAnomaly + argumentOfPeriapsis;
+
+          return {
+            x: centerX + Math.cos(angle) * r,
+            y: centerY + Math.sin(angle) * r,
+          };
+        } else {
+          // Circular orbit
+          return {
+            x: centerX + Math.cos(obj.trueAnomaly || 0) * semiMajorAxis,
+            y: centerY + Math.sin(obj.trueAnomaly || 0) * semiMajorAxis,
+          };
+        }
       }
 
       // Screen coordinate conversions
@@ -1665,7 +2278,7 @@
 
       // INCREASED MAX ZOOM 10x: Changed from 10000 to 100000
       function clampZoom(z) {
-        return Math.max(0.5e-6, Math.min(100000, z)); // Increased max zoom 10x
+        return Math.max(0.5e-6, Math.min(100000, z));
       }
 
       // ========== Drawing Functions ==========
@@ -1693,40 +2306,86 @@
         ctx.restore();
       }
 
+      // Function to draw REAL elliptical orbit
+      function drawRealEllipticalOrbit(
+        center,
+        semiMajorAxis,
+        eccentricity,
+        argumentOfPeriapsis,
+        zoom
+      ) {
+        if (eccentricity >= 1 || eccentricity <= 0) return;
+
+        const a = semiMajorAxis * zoom;
+        const b = a * Math.sqrt(1 - eccentricity * eccentricity);
+        const c = eccentricity * a; // Distance from center to focus
+
+        ctx.save();
+        ctx.translate(center.x, center.y);
+        ctx.rotate(argumentOfPeriapsis);
+
+        // Draw the ellipse with star at one focus
+        ctx.beginPath();
+        ctx.ellipse(c, 0, a, b, 0, 0, Math.PI * 2);
+        ctx.strokeStyle = "rgba(100, 150, 255, 0.1)";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        // Draw the star at the focus
+        ctx.beginPath();
+        ctx.arc(0, 0, 2, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(255, 255, 255, 0.5)";
+        ctx.fill();
+
+        ctx.restore();
+      }
+
       function drawObject(obj) {
         const pos = getObjectPosition(obj);
         const screenPos = worldToScreen(pos.x, pos.y);
 
-        // Draw orbits
+        // Draw REAL elliptical orbits (not perfect circles)
         if (showOrbits && !obj.isMoon && !obj.isStar) {
           const orbitRadius = auToWorld(obj.distance_au || 0);
-          const orbitScreenRadius = Math.abs(orbitRadius * zoom);
           const starScreenPos = worldToScreen(0, 0);
 
-          ctx.beginPath();
-          ctx.strokeStyle = "rgba(100, 150, 255, 0.1)";
-          ctx.lineWidth = 1;
-          ctx.arc(
-            starScreenPos.x,
-            starScreenPos.y,
-            orbitScreenRadius,
-            0,
-            Math.PI * 2
-          );
-          ctx.stroke();
+          if (ellipticalOrbits && obj.eccentricity > 0) {
+            // Draw REAL elliptical orbit
+            drawRealEllipticalOrbit(
+              starScreenPos,
+              orbitRadius,
+              obj.eccentricity,
+              obj.argumentOfPeriapsisRad || 0,
+              zoom
+            );
+          } else {
+            // Draw circular orbit (only if no eccentricity)
+            const orbitScreenRadius = Math.abs(orbitRadius * zoom);
+            ctx.beginPath();
+            ctx.strokeStyle = "rgba(100, 150, 255, 0.1)";
+            ctx.lineWidth = 1;
+            ctx.arc(
+              starScreenPos.x,
+              starScreenPos.y,
+              orbitScreenRadius,
+              0,
+              Math.PI * 2
+            );
+            ctx.stroke();
+          }
         }
 
-        // Calculate visual radius
+        // Calculate visual radius with ADMIN custom shapes
         const baseRadius = (obj.radius_km || 1000) * BASE_SCALE;
         let sizeMultiplier;
 
         if (obj.isStar) {
           if (realism === 1) {
-            sizeMultiplier = 5;
+            sizeMultiplier = 1;
           } else if (realism === 10) {
-            sizeMultiplier = 8 * realism;
+            sizeMultiplier = 20;
           } else {
-            sizeMultiplier = 10 * realism;
+            sizeMultiplier = 40;
           }
         } else if (obj.isMoon) {
           sizeMultiplier = 5 * realism;
@@ -1751,51 +2410,48 @@
         obj._screenPos = screenPos;
         obj._visualRadius = visualRadius;
 
-        // Check if we should use images (only for Solar System)
+        // ========== REALISM-BASED IMAGE DISPLAY ==========
+        // More realistic (1) = need MORE zoom to see images
+        // Less realistic (100) = need LESS zoom to see images
         const isSolarSystem = currentSystem === STAR_SYSTEMS.solar;
-        const shouldUseImage = isSolarSystem && visualRadius > 5;
+        let imageThreshold;
+
+        if (realism === 1) {
+          // High realism: Need to zoom in MORE to see images
+          imageThreshold = 20; // Higher threshold = need more zoom
+        } else if (realism === 10) {
+          // Medium realism: Moderate zoom needed
+          imageThreshold = 10;
+        } else {
+          // Low realism (100): Can see images even when zoomed out
+          imageThreshold = 5; // Lower threshold = need less zoom
+        }
+
+        const shouldUseImage = isSolarSystem && visualRadius > imageThreshold;
 
         if (shouldUseImage) {
-          // Try to draw image
           const imageName = capitalizeFirst(obj.id);
           const cachedImage = imageCache.get(imageName);
 
           if (cachedImage) {
-            // Draw image with rotation
+            // Draw image with ADMIN custom shapes
             ctx.save();
-            const diameter = visualRadius * 2;
 
-            // Move to object position
+            // ADMIN: Get custom width/height factors from code
+            let widthFactor = obj.widthFactor || 1.0;
+            let heightFactor = obj.heightFactor || 1.0;
+
+            const width = visualRadius * 2 * widthFactor;
+            const height = visualRadius * 2 * heightFactor;
+
             ctx.translate(screenPos.x, screenPos.y);
-
-            // Apply rotation if object has rotation property
-            if (obj.rotation !== undefined) {
-              ctx.rotate(obj.rotation);
-            }
-
-            // Draw image centered at translated position
-            ctx.drawImage(
-              cachedImage,
-              -visualRadius,
-              -visualRadius,
-              diameter,
-              diameter
-            );
-
-            // Add a glow effect for stars
-            if (obj.isStar) {
-              ctx.beginPath();
-              ctx.fillStyle = hexToRgba(obj.color, 0.3);
-              ctx.arc(0, 0, visualRadius * 1.5, 0, Math.PI * 2);
-              ctx.fill();
-            }
+            ctx.rotate(obj.rotation || 0);
+            ctx.drawImage(cachedImage, -width / 2, -height / 2, width, height);
             ctx.restore();
           } else {
-            // Fallback to colored circle with rotation
             drawColoredCircle(obj, screenPos, visualRadius);
           }
         } else {
-          // Draw colored circle for small objects or non-Solar System objects
           drawColoredCircle(obj, screenPos, visualRadius);
         }
 
@@ -1811,57 +2467,71 @@
           );
         }
 
-        // Draw moons' orbits
+        // Draw moons' orbits (also elliptical)
         if (obj.moons && obj.moons.length > 0 && showOrbits) {
           obj.moons.forEach((moon) => {
             const moonDistanceScale =
               realism === 1 ? 0.5 : realism === 10 ? 0.1 : 0.05;
             const moonOrbitRadius =
               (moon.distance_km || 0) * BASE_SCALE * moonDistanceScale;
-            const moonOrbitScreenRadius = Math.abs(moonOrbitRadius * zoom);
 
-            if (moonOrbitScreenRadius > 0) {
-              ctx.beginPath();
-              ctx.strokeStyle = "rgba(150, 200, 255, 0.05)";
-              ctx.lineWidth = 0.5;
-              ctx.arc(
-                screenPos.x,
-                screenPos.y,
-                moonOrbitScreenRadius,
-                0,
-                Math.PI * 2
+            if (ellipticalOrbits && moon.eccentricity > 0) {
+              // Draw elliptical moon orbit
+              drawRealEllipticalOrbit(
+                screenPos,
+                moonOrbitRadius,
+                moon.eccentricity,
+                moon.argumentOfPeriapsisRad || 0,
+                zoom
               );
-              ctx.stroke();
+            } else {
+              const moonOrbitScreenRadius = Math.abs(moonOrbitRadius * zoom);
+              if (moonOrbitScreenRadius > 0) {
+                ctx.beginPath();
+                ctx.strokeStyle = "rgba(150, 200, 255, 0.05)";
+                ctx.lineWidth = 0.5;
+                ctx.arc(
+                  screenPos.x,
+                  screenPos.y,
+                  moonOrbitScreenRadius,
+                  0,
+                  Math.PI * 2
+                );
+                ctx.stroke();
+              }
             }
           });
         }
       }
 
-      // Helper function to draw colored circles with rotation
+      // Helper function to draw colored circles with ADMIN custom shapes
       function drawColoredCircle(obj, screenPos, visualRadius) {
         ctx.save();
 
         // Move to object position
         ctx.translate(screenPos.x, screenPos.y);
+        ctx.rotate(obj.rotation || 0);
 
-        // Apply rotation if object has rotation property
-        if (obj.rotation !== undefined) {
-          ctx.rotate(obj.rotation);
-        }
-
-        // Draw the circle
+        // Draw the ellipse with ADMIN custom shapes
         ctx.beginPath();
 
         // Choose color based on object type
         let color = obj.color;
         if (obj.habitable && !obj.isStar) {
-          // For habitable planets, use a greener tint
           ctx.fillStyle = hexToRgba("#5cb85c", 0.8);
         } else {
           ctx.fillStyle = color;
         }
 
-        ctx.arc(0, 0, visualRadius, 0, Math.PI * 2);
+        // ADMIN: Get custom width/height factors from code
+        let widthFactor = obj.widthFactor || 1.0;
+        let heightFactor = obj.heightFactor || 1.0;
+
+        const width = visualRadius * 2 * widthFactor;
+        const height = visualRadius * 2 * heightFactor;
+
+        // Draw ellipse with custom dimensions
+        ctx.ellipse(0, 0, width / 2, height / 2, 0, 0, Math.PI * 2);
         ctx.fill();
 
         // Add a simple highlight for stars
@@ -1916,6 +2586,7 @@
         return t;
       }
 
+      // ADMIN: To change planet names in Russian, edit this object
       // Name translations (RU)
       const NAME_RU = {
         sun: "Солнце",
@@ -1985,6 +2656,20 @@
         canopus: "Канопус",
         alpha_centauri: "Альфа Центавра",
         procyon: "Процион",
+        // ADMIN: Added new moons/dwarf planets
+        rhea: "Рея",
+        iapetus: "Япет",
+        dione: "Диона",
+        umbriel: "Умбриэль",
+        ariel: "Ариэль",
+        tethys: "Тефия",
+        mimas: "Мимас",
+        proteus: "Протей",
+        nereid: "Нереида",
+        gonggong: "Гунгун",
+        quaoar: "Квавар",
+        orcus: "Орк",
+        miranda: "Миранда",
       };
 
       const TYPE_RU = {
@@ -2027,34 +2712,37 @@
         updateInfoBox();
       }
 
-      // ========== Update Function ==========
+      // ========== Update Function with REAL orbital mechanics ==========
       function updateObjects(dt) {
         if (paused) return;
 
         const secFactor = dt * speed;
         objects.forEach((obj) => {
-          // Update orbital rotation
+          // Update orbital motion with REAL elliptical orbits
           if (obj.angularSpeed) {
-            obj.angle += obj.angularSpeed * secFactor;
-            if (obj.angle > Math.PI * 2) obj.angle -= Math.PI * 2;
-            if (obj.angle < 0) obj.angle += Math.PI * 2;
+            // Update mean anomaly
+            obj.meanAnomaly += obj.angularSpeed * secFactor;
+            if (obj.meanAnomaly > Math.PI * 2) obj.meanAnomaly -= Math.PI * 2;
+            if (obj.meanAnomaly < 0) obj.meanAnomaly += Math.PI * 2;
+
+            // Calculate true anomaly from mean anomaly
+            obj.trueAnomaly = calculateTrueAnomaly(
+              obj.meanAnomaly,
+              obj.eccentricity || 0
+            );
           }
 
-          // Update axial rotation (if object has a rotation period)
+          // Update axial rotation
           if (obj.rotationPeriod_hours && obj.rotationPeriod_hours !== 0) {
-            // Calculate rotation speed in radians per second
-            // rotationPeriod_hours is positive for prograde, negative for retrograde
             const rotationSpeed =
               (2 * Math.PI) / (Math.abs(obj.rotationPeriod_hours) * 3600);
 
-            // Apply rotation (preserve sign for direction)
             if (obj.rotationPeriod_hours > 0) {
               obj.rotation += rotationSpeed * secFactor;
             } else {
               obj.rotation -= rotationSpeed * secFactor;
             }
 
-            // Keep rotation within 0 to 2π
             if (obj.rotation > Math.PI * 2) obj.rotation -= Math.PI * 2;
             if (obj.rotation < 0) obj.rotation += Math.PI * 2;
           }
@@ -2234,6 +2922,7 @@
         }
         if (e.code === "Space") {
           paused = !paused;
+          updatePauseButton();
           e.preventDefault();
         }
         if (e.code === "KeyF" && selectedObject) {
@@ -2273,12 +2962,20 @@
         objects.forEach((obj) => {
           if (!obj._screenPos || !obj._visualRadius) return;
 
+          // ADMIN: Account for custom shapes in hit detection
+          let widthFactor = obj.widthFactor || 1.0;
+          let heightFactor = obj.heightFactor || 1.0;
+          const maxRadius = Math.max(
+            obj._visualRadius * widthFactor,
+            obj._visualRadius * heightFactor
+          );
+
           const dist = Math.hypot(
             clickPos.x - obj._screenPos.x,
             clickPos.y - obj._screenPos.y
           );
 
-          if (dist <= obj._visualRadius * 1.5) {
+          if (dist <= maxRadius * 1.5) {
             hitObject = obj;
           }
         });
@@ -2310,10 +3007,30 @@
           obj.radius_km
         ).toLocaleString()} km</div>`;
 
-        if (obj.distance_au) {
+        // Add gravity information
+        if (obj.gravity_m_s2) {
+          infoHTML += `<div class="small">${
+            t.gravity
+          }: ${obj.gravity_m_s2.toFixed(2)} m/s²</div>`;
+        }
+
+        // Add eccentricity information
+        if (obj.eccentricity !== undefined && obj.eccentricity > 0) {
+          infoHTML += `<div class="small">${
+            t.eccentricity
+          }: ${obj.eccentricity.toFixed(3)}</div>`;
+        }
+
+        if (obj.distance_au && !obj.isMoon) {
           infoHTML += `<div class="small">${t.distanceFrom} ${localizedName(
             currentSystem.star
           )}: ${obj.distance_au.toFixed(3)} AU</div>`;
+        }
+
+        if (obj.distance_km && obj.isMoon) {
+          infoHTML += `<div class="small">${t.distanceFromParent}: ${Math.round(
+            obj.distance_km
+          ).toLocaleString()} km</div>`;
         }
 
         if (obj.period_days) {
@@ -2334,6 +3051,10 @@
 
         if (obj.moons && obj.moons.length > 0) {
           infoHTML += `<div class="small">${t.moons}: ${obj.moons.length}</div>`;
+        }
+
+        if (obj.actual_moon_count !== undefined && obj.actual_moon_count > 0) {
+          infoHTML += `<div class="small">${t.actualMoons}: ${obj.actual_moon_count}</div>`;
         }
 
         if (obj.habitable) {
@@ -2364,20 +3085,38 @@
         }
       }
 
-      // ========== Camera Navigation ==========
+      // ========== Camera Navigation with REALISM-BASED ZOOM ==========
       let goAnim = null;
 
       function goToObject(obj, animate = true) {
         const pos = getObjectPosition(obj);
         const screenPos = worldToScreen(pos.x, pos.y);
-
         const visualRadius = obj._visualRadius || 10;
 
-        // INCREASED MAX ZOOM 10x: Changed from 10000 to 100000
-        const targetZoom = Math.min(
-          100000, // Increased max zoom 10x
-          Math.max(0.01, (Math.min(W, H) * 0.2) / Math.max(1, visualRadius))
-        );
+        // ========== REALISM-BASED ZOOM ==========
+        // More realistic (1) = Camera FARTHER away (need to zoom IN to see details)
+        // Less realistic (100) = Camera CLOSER (can see details even when zoomed OUT)
+        let targetZoom;
+
+        if (realism === 1) {
+          // High realism: Start FARTHER away (smaller zoom)
+          targetZoom = Math.min(
+            100000,
+            Math.max(0.01, (Math.min(W, H) * 0.1) / Math.max(1, visualRadius))
+          );
+        } else if (realism === 10) {
+          // Medium realism: Medium distance
+          targetZoom = Math.min(
+            100000,
+            Math.max(0.01, (Math.min(W, H) * 0.2) / Math.max(1, visualRadius))
+          );
+        } else {
+          // Low realism (100): Start CLOSER (larger zoom)
+          targetZoom = Math.min(
+            100000,
+            Math.max(0.01, (Math.min(W, H) * 0.3) / Math.max(1, visualRadius))
+          );
+        }
 
         const targetOffsetX = -pos.x * targetZoom;
         const targetOffsetY = -pos.y * targetZoom;
@@ -2456,7 +3195,7 @@
 
         selectedObject = it.ref;
         showInfo(it.ref);
-        goToObject(it.ref);
+        goToObject(it.ref); // This uses REALISM-BASED zoom automatically
       }
 
       searchBtn.addEventListener("click", () =>
@@ -2503,6 +3242,11 @@
         zoomValEl.textContent = zoom.toFixed(6);
       }
 
+      function updatePauseButton() {
+        pauseBtn.textContent = paused ? "RESUME" : "PAUSE";
+        pauseBtn.style.background = paused ? "#00a86b" : "#2a7ae2";
+      }
+
       function updateObjectCount() {
         const planetCount = currentSystem.planets.length;
         const moonCount = currentSystem.planets.reduce(
@@ -2544,19 +3288,30 @@
             if (!obj.isStar && !obj.isMoon) {
               const orbitRadius = auToWorld(obj.distance_au || 0);
               const starScreenPos = worldToScreen(0, 0);
-              const orbitScreenRadius = Math.abs(orbitRadius * zoom);
 
-              ctx.beginPath();
-              ctx.strokeStyle = "rgba(100, 150, 255, 0.08)";
-              ctx.lineWidth = 1;
-              ctx.arc(
-                starScreenPos.x,
-                starScreenPos.y,
-                orbitScreenRadius,
-                0,
-                Math.PI * 2
-              );
-              ctx.stroke();
+              if (ellipticalOrbits && obj.eccentricity > 0) {
+                // Draw REAL elliptical orbit
+                drawRealEllipticalOrbit(
+                  starScreenPos,
+                  orbitRadius,
+                  obj.eccentricity,
+                  obj.argumentOfPeriapsisRad || 0,
+                  zoom
+                );
+              } else {
+                const orbitScreenRadius = Math.abs(orbitRadius * zoom);
+                ctx.beginPath();
+                ctx.strokeStyle = "rgba(100, 150, 255, 0.08)";
+                ctx.lineWidth = 1;
+                ctx.arc(
+                  starScreenPos.x,
+                  starScreenPos.y,
+                  orbitScreenRadius,
+                  0,
+                  Math.PI * 2
+                );
+                ctx.stroke();
+              }
             }
           });
         }
@@ -2614,9 +3369,9 @@
         saveCurrentSettings();
       });
 
-      speedMax.addEventListener("click", () => {
-        speed = MAX_SPEED;
-        updateUI();
+      pauseBtn.addEventListener("click", () => {
+        paused = !paused;
+        updatePauseButton();
         saveCurrentSettings();
       });
 
@@ -2661,6 +3416,7 @@
         computeInitialZoomAndCenter();
         speed = 1;
         paused = false;
+        updatePauseButton();
         selectedObject = null;
         stopFollow();
         infoBox.style.display = "none";
@@ -2697,6 +3453,11 @@
         saveCurrentSettings();
       });
 
+      toggleEllipticalEl.addEventListener("change", () => {
+        ellipticalOrbits = toggleEllipticalEl.checked;
+        saveCurrentSettings();
+      });
+
       langSelect.addEventListener("change", (e) => {
         setLang(e.target.value);
         saveCurrentSettings();
@@ -2711,12 +3472,14 @@
           showOrbits: showOrbits,
           showUI: showUI,
           showLabels: showLabels,
+          ellipticalOrbits: ellipticalOrbits,
           currentSystem: systemSelect.value,
           speed: speed,
           zoom: zoom,
           offsetX: offsetX,
           offsetY: offsetY,
           following: following ? followingObject?.id : null,
+          paused: paused,
         };
         saveSettings(settings);
       }
@@ -2746,18 +3509,24 @@
             saved.showLabels !== undefined
               ? saved.showLabels
               : DEFAULT_SETTINGS.showLabels;
+          ellipticalOrbits =
+            saved.ellipticalOrbits !== undefined
+              ? saved.ellipticalOrbits
+              : DEFAULT_SETTINGS.ellipticalOrbits;
           const systemId =
             saved.currentSystem || DEFAULT_SETTINGS.currentSystem;
           speed = saved.speed || DEFAULT_SETTINGS.speed;
           zoom = saved.zoom || DEFAULT_SETTINGS.zoom;
           offsetX = saved.offsetX || 0;
           offsetY = saved.offsetY || 0;
+          paused = saved.paused !== undefined ? saved.paused : false;
 
           realismSelect.value = realism;
           toggleStarsEl.checked = showStars;
           toggleOrbitsEl.checked = showOrbits;
           toggleUIEl.checked = showUI;
           toggleLabelsEl.checked = showLabels;
+          toggleEllipticalEl.checked = ellipticalOrbits;
           systemSelect.value = systemId;
           langSelect.value = LANG;
 
@@ -2778,12 +3547,14 @@
           showOrbits = DEFAULT_SETTINGS.showOrbits;
           showUI = DEFAULT_SETTINGS.showUI;
           showLabels = DEFAULT_SETTINGS.showLabels;
+          ellipticalOrbits = DEFAULT_SETTINGS.ellipticalOrbits;
 
           realismSelect.value = realism;
           toggleStarsEl.checked = showStars;
           toggleOrbitsEl.checked = showOrbits;
           toggleUIEl.checked = showUI;
           toggleLabelsEl.checked = showLabels;
+          toggleEllipticalEl.checked = ellipticalOrbits;
           systemSelect.value = DEFAULT_SETTINGS.currentSystem;
           langSelect.value = LANG;
         }
@@ -2800,6 +3571,7 @@
         document.getElementById("lblShowOrbits").textContent = t.lblShowOrbits;
         document.getElementById("lblShowUI").textContent = t.lblShowUI;
         document.getElementById("lblShowLabels").textContent = t.lblShowLabels;
+        document.getElementById("lblElliptical").textContent = t.lblElliptical;
         document.getElementById("lblSystem").textContent = t.lblSystem;
         document.getElementById("lblFind").textContent = t.lblFind;
         document.getElementById("lblRealism").textContent = t.lblRealism;
@@ -2819,10 +3591,15 @@
         document.getElementById("galHint").textContent = t.galInfo || "";
         document.getElementById("realismDesc").textContent =
           t.realismDesc || "";
-        document.getElementById("speedMax").title =
-          LANG === "ru" ? "Максимальная скорость" : "Maximum speed";
-        document.getElementById("speedMax").textContent =
-          LANG === "ru" ? "МАКС" : "MAX";
+        pauseBtn.title = LANG === "ru" ? "Пауза симуляции" : "Pause simulation";
+        pauseBtn.textContent =
+          LANG === "ru"
+            ? paused
+              ? "ПРОДОЛЖИТЬ"
+              : "ПАУЗА"
+            : paused
+            ? "RESUME"
+            : "PAUSE";
 
         // Update system select options
         systemSelect.innerHTML = `
@@ -3003,6 +3780,19 @@
           "Makemake",
           "Eris",
           "Sedna",
+          "Rhea",
+          "Iapetus",
+          "Dione",
+          "Umbriel",
+          "Ariel",
+          "Tethys",
+          "Mimas",
+          "Proteus",
+          "Nereid",
+          "Gonggong",
+          "Quaoar",
+          "Orcus",
+          "Miranda",
         ];
 
         solarSystemObjects.forEach((objName) => {
@@ -3018,9 +3808,11 @@
       toggleOrbitsEl.checked = showOrbits;
       toggleUIEl.checked = showUI;
       toggleLabelsEl.checked = showLabels;
+      toggleEllipticalEl.checked = ellipticalOrbits;
       document.getElementById("topbar").style.display = showUI
         ? "flex"
         : "none";
+      updatePauseButton();
 
       // Preload images
       preloadSolarSystemImages();

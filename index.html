@@ -184,40 +184,6 @@
         border-radius: 10px;
         font-size: 18px;
       }
-      /* joystick */
-      #joystickWrap {
-        position: absolute;
-        left: 12px;
-        bottom: 12px;
-        width: 120px;
-        height: 120px;
-        border-radius: 999px;
-        display: none;
-        z-index: 150;
-        touch-action: none;
-      }
-      #joystickBase {
-        position: absolute;
-        left: 0;
-        top: 0;
-        right: 0;
-        bottom: 0;
-        border-radius: 999px;
-        background: rgba(255, 255, 255, 0.02);
-        border: 1px solid rgba(255, 255, 255, 0.03);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-      }
-      #joystickKnob {
-        width: 48px;
-        height: 48px;
-        border-radius: 999px;
-        background: linear-gradient(180deg, #1f2937, #0f1724);
-        border: 1px solid rgba(255, 255, 255, 0.04);
-        transform: translate(0, 0);
-        touch-action: none;
-      }
       /* Music toggle button */
       #musicToggle {
         position: absolute;
@@ -250,9 +216,6 @@
           display: flex;
           flex-direction: column;
           align-items: center;
-        }
-        #joystickWrap {
-          display: block;
         }
         #objectList {
           height: 120px;
@@ -307,14 +270,6 @@
           padding: 6px;
           font-size: 14px;
         }
-        #joystickWrap {
-          width: 90px;
-          height: 90px;
-        }
-        #joystickKnob {
-          width: 36px;
-          height: 36px;
-        }
       }
       @media (max-height: 300px) {
         #settingsPanel {
@@ -327,16 +282,6 @@
         #musicToggle {
           padding: 4px;
           font-size: 14px;
-        }
-        #joystickWrap {
-          width: 70px;
-          height: 70px;
-          left: 6px;
-          bottom: 6px;
-        }
-        #joystickKnob {
-          width: 28px;
-          height: 28px;
         }
         #mobileControls {
           right: 6px;
@@ -351,14 +296,6 @@
         }
       }
       @media (max-width: 460px) {
-        #joystickWrap {
-          width: 100px;
-          height: 100px;
-        }
-        #joystickKnob {
-          width: 44px;
-          height: 44px;
-        }
         .mctl {
           padding: 8px;
           font-size: 16px;
@@ -371,12 +308,6 @@
         }
       }
       @media (max-width: 320px) {
-        #joystickWrap {
-          width: 88px;
-          height: 88px;
-          left: 8px;
-          bottom: 8px;
-        }
         #mobileControls {
           right: 8px;
           bottom: 8px;
@@ -524,12 +455,6 @@
         <button class="mctl" id="mZoomIn">＋</button>
         <button class="mctl" id="mZoomOut">－</button>
         <button class="mctl" id="mCenter">◎</button>
-      </div>
-
-      <div id="joystickWrap" aria-hidden="false">
-        <div id="joystickBase">
-          <div id="joystickKnob" aria-hidden="true"></div>
-        </div>
       </div>
     </div>
 
@@ -795,8 +720,6 @@
           "mZoomIn",
           "mZoomOut",
           "mCenter",
-          "joystickWrap",
-          "joystickKnob",
           "currentSystem",
           "lblSpeed",
           "lblZoom",
@@ -1909,22 +1832,43 @@
           zoomLevel,
           isMoonOrbit = false
         ) {
-          if (eccentricity >= 1 || eccentricity <= 0) return;
+          if (eccentricity >= 1) return;
+
           const a = semiMajorAxis * zoomLevel;
           const b = a * Math.sqrt(1 - eccentricity * eccentricity);
+          // For elliptical orbit, one focus is at the parent (center)
+          // The ellipse center is offset from the focus by c = a * e
           const c = eccentricity * a;
 
           ctx.save();
           ctx.translate(center.x, center.y);
-          ctx.rotate(argumentOfPeriapsis + Math.PI);
+          ctx.rotate(argumentOfPeriapsis);
           ctx.beginPath();
-          ctx.ellipse(c, 0, a, b, 0, 0, Math.PI * 2);
+
+          // Draw ellipse centered at (-c, 0) so the focus (parent) is at (0, 0)
+          ctx.ellipse(-c, 0, a, b, 0, 0, Math.PI * 2);
+
           ctx.strokeStyle = isMoonOrbit
-            ? "rgba(150, 200, 255, 0.05)"
-            : "rgba(100, 150, 255, 0.1)";
-          ctx.lineWidth = isMoonOrbit ? 0.5 : 1;
+            ? "rgba(150, 200, 255, 0.08)"
+            : "rgba(100, 150, 255, 0.15)";
+          ctx.lineWidth = isMoonOrbit ? 1 : 1.5;
           ctx.stroke();
           ctx.restore();
+        }
+
+        function drawCircularOrbit(
+          center,
+          radius,
+          zoomLevel,
+          isMoonOrbit = false
+        ) {
+          ctx.beginPath();
+          ctx.arc(center.x, center.y, radius * zoomLevel, 0, Math.PI * 2);
+          ctx.strokeStyle = isMoonOrbit
+            ? "rgba(150, 200, 255, 0.08)"
+            : "rgba(100, 150, 255, 0.15)";
+          ctx.lineWidth = isMoonOrbit ? 1 : 1.5;
+          ctx.stroke();
         }
 
         function drawObject(obj) {
@@ -1935,7 +1879,7 @@
           const pos = getObjectPosition(obj);
           const screenPos = worldToScreen(pos.x, pos.y);
 
-          // Draw planet orbits
+          // Draw planet orbits BEFORE drawing planets so planets appear on top
           if (showOrbits && !obj.isMoon && !obj.isStar) {
             const starScreenPos = worldToScreen(0, 0);
             const semiMajorAxis = auToWorld(obj.distance_au || 0);
@@ -1950,22 +1894,7 @@
                 false
               );
             } else {
-              const orbitScreenRadius = Math.abs(semiMajorAxis * zoom);
-              ctx.beginPath();
-              ctx.strokeStyle = obj.isAsteroid
-                ? "rgba(150, 150, 150, 0.05)"
-                : obj.isComet
-                ? "rgba(200, 200, 255, 0.03)"
-                : "rgba(100, 150, 255, 0.1)";
-              ctx.lineWidth = obj.isAsteroid || obj.isComet ? 0.5 : 1;
-              ctx.arc(
-                starScreenPos.x,
-                starScreenPos.y,
-                orbitScreenRadius,
-                0,
-                Math.PI * 2
-              );
-              ctx.stroke();
+              drawCircularOrbit(starScreenPos, semiMajorAxis, zoom, false);
             }
           }
 
@@ -1977,7 +1906,7 @@
           } else if (obj.isMoon) {
             sizeMultiplier = 5 * realism;
           } else if (obj.isAsteroid || obj.isComet) {
-            sizeMultiplier = 15 * realism; // Asteroids and comets are very small
+            sizeMultiplier = 15 * realism;
           } else {
             sizeMultiplier = 8 * realism;
           }
@@ -1986,7 +1915,7 @@
           if (!isFinite(visualRadius) || visualRadius < 0.5) visualRadius = 0.5;
           if (obj.isStar) visualRadius = Math.max(visualRadius, 3);
           if (obj.isAsteroid || obj.isComet) {
-            visualRadius = Math.max(visualRadius, 1); // Minimum size for visibility
+            visualRadius = Math.max(visualRadius, 1);
           }
 
           obj._screenPos = screenPos;
@@ -1999,7 +1928,6 @@
 
           // Special rendering for comets
           if (obj.isComet && visualRadius > 2) {
-            // Draw comet tail
             const tailLength = visualRadius * 10;
             const tailWidth = visualRadius * 3;
             const gradient = ctx.createLinearGradient(0, 0, -tailLength, 0);
@@ -2062,7 +1990,6 @@
               ctx.fill();
             }
           } else {
-            // Simple color for moons, asteroids, comets
             ctx.fillStyle = obj.habitable ? "#5cb85c" : obj.color;
             ctx.beginPath();
             ctx.arc(0, 0, visualRadius, 0, Math.PI * 2);
@@ -2083,7 +2010,7 @@
             );
           }
 
-          // Draw moon orbits
+          // Draw moon orbits AFTER drawing the planet
           if (obj.moons && obj.moons.length > 0 && showOrbits) {
             const parentScreenPos = screenPos;
             obj.moons.forEach((moon) => {
@@ -2102,20 +2029,7 @@
                   true
                 );
               } else {
-                const moonOrbitScreenRadius = Math.abs(semiMajorAxis * zoom);
-                if (moonOrbitScreenRadius > 0) {
-                  ctx.beginPath();
-                  ctx.strokeStyle = "rgba(150, 200, 255, 0.05)";
-                  ctx.lineWidth = 0.5;
-                  ctx.arc(
-                    parentScreenPos.x,
-                    parentScreenPos.y,
-                    moonOrbitScreenRadius,
-                    0,
-                    Math.PI * 2
-                  );
-                  ctx.stroke();
-                }
+                drawCircularOrbit(parentScreenPos, semiMajorAxis, zoom, true);
               }
             });
           }
@@ -2274,62 +2188,79 @@
 
         window.addEventListener("mouseup", () => (isDragging = false));
 
-        // Touch handling
+        // Touch handling - improved for mobile
         canvas.addEventListener("touchstart", (ev) => {
           ev.preventDefault();
           if (following) stopFollow();
-          for (const t of Array.from(ev.changedTouches)) {
+
+          // Convert touch list to array
+          const touches = Array.from(ev.touches);
+
+          // Store touches with their positions
+          touches.forEach((touch) => {
             ongoingTouches.push({
-              identifier: t.identifier,
-              x: t.clientX,
-              y: t.clientY,
+              identifier: touch.identifier,
+              x: touch.clientX,
+              y: touch.clientY,
+              prevX: touch.clientX,
+              prevY: touch.clientY,
             });
-          }
+          });
 
           if (ongoingTouches.length === 2) {
             const a = ongoingTouches[0];
             const b = ongoingTouches[1];
             lastPinchDist = Math.hypot(a.x - b.x, a.y - b.y);
-            lastPinchCenter = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+            lastPinchCenter = {
+              x: (a.x + b.x) / 2,
+              y: (a.y + b.y) / 2,
+            };
           }
         });
 
         canvas.addEventListener("touchmove", (ev) => {
           ev.preventDefault();
-          for (const t of Array.from(ev.changedTouches)) {
+
+          // Update ongoing touches
+          Array.from(ev.touches).forEach((touch) => {
             const idx = ongoingTouches.findIndex(
-              (o) => o.identifier === t.identifier
+              (o) => o.identifier === touch.identifier
             );
-            if (idx >= 0)
-              ongoingTouches[idx] = { ...ongoingTouches[idx], ...t };
-          }
+            if (idx >= 0) {
+              // Store previous position for movement calculation
+              ongoingTouches[idx].prevX = ongoingTouches[idx].x;
+              ongoingTouches[idx].prevY = ongoingTouches[idx].y;
+              ongoingTouches[idx].x = touch.clientX;
+              ongoingTouches[idx].y = touch.clientY;
+            }
+          });
 
           if (ongoingTouches.length === 1) {
+            // Single finger drag - pan camera
             const t = ongoingTouches[0];
-            if (t.prevX !== undefined) {
+            if (t.prevX !== undefined && t.prevY !== undefined) {
               offsetX += t.x - t.prevX;
               offsetY += t.y - t.prevY;
             }
-            t.prevX = t.x;
-            t.prevY = t.y;
           } else if (ongoingTouches.length === 2) {
+            // Two finger pinch - zoom
             const a = ongoingTouches[0];
             const b = ongoingTouches[1];
             const dist = Math.hypot(a.x - b.x, a.y - b.y);
-            const center = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+            const center = {
+              x: (a.x + b.x) / 2,
+              y: (a.y + b.y) / 2,
+            };
 
-            if (lastPinchDist !== null) {
+            if (lastPinchDist !== null && lastPinchCenter !== null) {
               const ratio = dist / lastPinchDist;
               const focal = screenToWorld(center.x, center.y);
               const prevZoom = zoom;
               zoom = clampZoom(zoom * ratio);
+
+              // Adjust offset to keep zoom centered on pinch point
               offsetX -= focal.x * (zoom - prevZoom);
               offsetY -= focal.y * (zoom - prevZoom);
-            }
-
-            if (lastPinchCenter) {
-              offsetX += center.x - lastPinchCenter.x;
-              offsetY += center.y - lastPinchCenter.y;
             }
 
             lastPinchDist = dist;
@@ -2339,12 +2270,15 @@
 
         canvas.addEventListener("touchend", (ev) => {
           ev.preventDefault();
-          for (const t of Array.from(ev.changedTouches)) {
+
+          // Remove ended touches
+          Array.from(ev.changedTouches).forEach((touch) => {
             const idx = ongoingTouches.findIndex(
-              (o) => o.identifier === t.identifier
+              (o) => o.identifier === touch.identifier
             );
             if (idx >= 0) ongoingTouches.splice(idx, 1);
-          }
+          });
+
           if (ongoingTouches.length < 2) {
             lastPinchDist = null;
             lastPinchCenter = null;
@@ -2739,7 +2673,7 @@
           handleKeyMovement(dt);
           drawBackground();
 
-          ctx.save();
+          // Draw orbits first (so planets appear on top)
           if (showOrbits) {
             allObjects.forEach((obj) => {
               if (!obj.isStar && !obj.isMoon) {
@@ -2757,28 +2691,11 @@
                     zoom
                   );
                 } else {
-                  const orbitScreenRadius = Math.abs(orbitRadius * zoom);
-                  ctx.beginPath();
-                  const lineWidth = obj.isAsteroid || obj.isComet ? 0.5 : 1;
-                  ctx.strokeStyle = obj.isAsteroid
-                    ? "rgba(150, 150, 150, 0.05)"
-                    : obj.isComet
-                    ? "rgba(200, 200, 255, 0.03)"
-                    : "rgba(100, 150, 255, 0.08)";
-                  ctx.lineWidth = lineWidth;
-                  ctx.arc(
-                    starScreenPos.x,
-                    starScreenPos.y,
-                    orbitScreenRadius,
-                    0,
-                    Math.PI * 2
-                  );
-                  ctx.stroke();
+                  drawCircularOrbit(starScreenPos, orbitRadius, zoom);
                 }
               }
             });
           }
-          ctx.restore();
 
           // Draw all objects
           allObjects.forEach((obj) => drawObject(obj));
@@ -2819,9 +2736,6 @@
           if (ui.mobileControls)
             ui.mobileControls.style.display =
               innerWidth <= 900 ? "flex" : "none";
-          if (ui.joystickWrap)
-            ui.joystickWrap.style.display =
-              innerWidth <= 900 ? "block" : "none";
         });
 
         ui.speedUp.addEventListener("click", () => {
@@ -3163,63 +3077,6 @@
           }
         }
 
-        // ========== Mobile Controls (Joystick) ==========
-        let joystickActive = false,
-          joystickCenter = { x: 0, y: 0 },
-          joystickTouchId = null;
-        const maxRadius = 44;
-
-        function resetJoystick() {
-          if (!ui.joystickKnob) return;
-          ui.joystickKnob.style.transform = `translate(0px,0px)`;
-          joystickActive = false;
-          joystickTouchId = null;
-          if (!ui.joystickWrap) return;
-          const rect = ui.joystickWrap.getBoundingClientRect();
-          joystickCenter = {
-            x: rect.left + rect.width / 2,
-            y: rect.top + rect.height / 2,
-          };
-        }
-
-        function updateJoystick(clientX, clientY) {
-          if (following) stopFollow();
-          const dx = clientX - joystickCenter.x;
-          const dy = clientY - joystickCenter.y;
-          const dist = Math.hypot(dx, dy);
-          const clamped = Math.min(maxRadius, dist);
-          const nx = (dx / (dist || 1)) * clamped;
-          const ny = (dy / (dist || 1)) * clamped;
-
-          if (ui.joystickKnob)
-            ui.joystickKnob.style.transform = `translate(${nx}px, ${ny}px)`;
-          const panFactor = 4 * (1 / Math.max(0.05, zoom));
-          offsetX += nx * panFactor;
-          offsetY += ny * panFactor;
-        }
-
-        if (ui.joystickWrap) {
-          ui.joystickWrap.addEventListener("pointerdown", (e) => {
-            e.preventDefault();
-            ui.joystickWrap.setPointerCapture(e.pointerId);
-            joystickActive = true;
-            joystickTouchId = e.pointerId;
-            const rect = ui.joystickWrap.getBoundingClientRect();
-            joystickCenter = {
-              x: rect.left + rect.width / 2,
-              y: rect.top + rect.height / 2,
-            };
-            updateJoystick(e.clientX, e.clientY);
-          });
-
-          ui.joystickWrap.addEventListener("pointermove", (e) => {
-            if (!joystickActive) return;
-            updateJoystick(e.clientX, e.clientY);
-          });
-
-          ui.joystickWrap.addEventListener("pointerup", () => resetJoystick());
-        }
-
         // ========== Initialization ==========
         function preloadImages() {
           const images = [
@@ -3280,8 +3137,6 @@
         updateMusicUI();
         if (ui.mobileControls)
           ui.mobileControls.style.display = innerWidth <= 900 ? "flex" : "none";
-        if (ui.joystickWrap)
-          ui.joystickWrap.style.display = innerWidth <= 900 ? "block" : "none";
 
         lastTS = performance.now();
         requestAnimationFrame(draw);

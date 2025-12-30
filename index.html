@@ -386,8 +386,8 @@
           <span id="lblShowLabels">Show labels</span></label
         >
         <label
-          ><input id="toggleElliptical" type="checkbox" checked />
-          <span id="lblElliptical">Elliptical orbits</span></label
+          ><input id="toggleMoonOrbits" type="checkbox" />
+          <span id="lblMoonOrbits">Orbits of moons</span></label
         >
         <label
           ><input id="toggleMoons" type="checkbox" checked />
@@ -474,27 +474,22 @@
         let musicVolume = 0.7;
 
         function initMusic() {
-          // Try to play music automatically (modern browsers require user interaction)
           backgroundMusic.volume = musicVolume;
           backgroundMusic.loop = true;
 
-          // Set up play promise with error handling
           const playMusic = () => {
             if (musicEnabled) {
               const playPromise = backgroundMusic.play();
               if (playPromise !== undefined) {
                 playPromise.catch((error) => {
                   console.log("Autoplay prevented:", error);
-                  // Music will play after user interaction
                 });
               }
             }
           };
 
-          // Try to play immediately
           playMusic();
 
-          // Also try on any user interaction
           document.addEventListener(
             "click",
             function initMusicOnClick() {
@@ -542,7 +537,7 @@
           showOrbits: true,
           showUI: true,
           showLabels: false,
-          ellipticalOrbits: true,
+          showMoonOrbits: false,
           showMoons: true,
           showDwarfs: true,
           showAsteroids: false,
@@ -578,7 +573,7 @@
             lblShowOrbits: "Show orbits",
             lblShowUI: "Show interface",
             lblShowLabels: "Show labels",
-            lblElliptical: "Elliptical orbits",
+            lblMoonOrbits: "Orbits of moons",
             lblShowMoons: "Show moons",
             lblShowDwarfs: "Show dwarf planets",
             lblShowAsteroids: "Show asteroids & comets",
@@ -609,6 +604,9 @@
             sunLabel: "Sun",
             parentOf: "moon of",
             realismDesc: "Higher value = larger planets, smaller distances",
+            interactiveMode: "Interactive (enlarged)",
+            realisticMode: "Realistic (true scale)",
+            educationalMode: "Educational (highly enlarged)",
           },
           ru: {
             settingsTitle: "Настройки",
@@ -616,7 +614,7 @@
             lblShowOrbits: "Орбиты",
             lblShowUI: "Интерфейс",
             lblShowLabels: "Названия",
-            lblElliptical: "Эллиптические орбиты",
+            lblMoonOrbits: "Орбиты лун",
             lblShowMoons: "Луны",
             lblShowDwarfs: "Карликовые планеты",
             lblShowAsteroids: "Астероиды и кометы",
@@ -648,6 +646,9 @@
             parentOf: "луна",
             realismDesc:
               "Чем выше значение, тем больше планеты и меньше расстояния",
+            interactiveMode: "Интерактивный (увеличенный)",
+            realisticMode: "Реалистичный (точный масштаб)",
+            educationalMode: "Образовательный (сильно увеличенный)",
           },
         };
 
@@ -706,7 +707,7 @@
           "toggleOrbits",
           "toggleUI",
           "toggleLabels",
-          "toggleElliptical",
+          "toggleMoonOrbits",
           "toggleMoons",
           "toggleDwarfs",
           "toggleAsteroids",
@@ -729,7 +730,7 @@
           "lblShowOrbits",
           "lblShowUI",
           "lblShowLabels",
-          "lblElliptical",
+          "lblMoonOrbits",
           "lblShowMoons",
           "lblShowDwarfs",
           "lblShowAsteroids",
@@ -770,7 +771,7 @@
         let showOrbits = true;
         let showUI = true;
         let showLabels = false;
-        let ellipticalOrbits = true;
+        let showMoonOrbits = false;
         let showMoons = true;
         let showDwarfs = true;
         let showAsteroids = false;
@@ -778,7 +779,7 @@
 
         // ========== Starfield ==========
         const backgroundStars = [];
-        const TOTAL_STARS = 200000; // Reduced for performance
+        const TOTAL_STARS = 200000;
         for (let i = 0; i < TOTAL_STARS; i++) {
           const angle = Math.random() * Math.PI * 2;
           const distance = 500000 + Math.random() * 150000000000;
@@ -1463,7 +1464,7 @@
               id: "halley",
               name: "Halley's Comet",
               radius_km: 5.5,
-              distance_au: 17.8,
+              semiMajorAxis_au: 17.8,
               period_days: 27500,
               color: "#ffffff",
               type: "comet",
@@ -1481,7 +1482,7 @@
               id: "halebopp",
               name: "Hale-Bopp",
               radius_km: 30,
-              distance_au: 186,
+              semiMajorAxis_au: 186,
               period_days: 2520,
               color: "#e8e8e8",
               type: "comet",
@@ -1499,7 +1500,7 @@
               id: "67p",
               name: "67P/Churyumov–Gerasimenko",
               radius_km: 1.7,
-              distance_au: 3.46,
+              semiMajorAxis_au: 3.46,
               period_days: 2355,
               color: "#cccccc",
               type: "comet",
@@ -1516,32 +1517,46 @@
           ],
         };
 
-        // ========== Orbital Mechanics ==========
+        // ========== Fixed Orbital Mechanics ==========
         function calculateMeanAnomaly(trueAnomaly, eccentricity) {
           if (eccentricity === 0) return trueAnomaly;
+
+          // Convert true anomaly to eccentric anomaly
           const E =
             2 *
             Math.atan(
               Math.sqrt((1 - eccentricity) / (1 + eccentricity)) *
                 Math.tan(trueAnomaly / 2)
             );
+
+          // Kepler's equation: M = E - e*sin(E)
           return E - eccentricity * Math.sin(E);
         }
 
         function calculateTrueAnomaly(
           meanAnomaly,
           eccentricity,
-          iterations = 50
+          iterations = 100
         ) {
           if (eccentricity === 0) return meanAnomaly;
+
+          // Solve Kepler's equation: M = E - e*sin(E) using Newton-Raphson
           let E = meanAnomaly;
+          if (eccentricity > 0.8) {
+            // For highly eccentric orbits, use a better initial guess
+            E = meanAnomaly + eccentricity * Math.sin(meanAnomaly);
+          }
+
           for (let i = 0; i < iterations; i++) {
-            const delta =
-              (E - eccentricity * Math.sin(E) - meanAnomaly) /
-              (1 - eccentricity * Math.cos(E));
+            const f = E - eccentricity * Math.sin(E) - meanAnomaly;
+            const fPrime = 1 - eccentricity * Math.cos(E);
+            const delta = f / fPrime;
             E -= delta;
+
             if (Math.abs(delta) < 1e-12) break;
           }
+
+          // Convert eccentric anomaly to true anomaly
           return (
             2 *
             Math.atan(
@@ -1552,14 +1567,13 @@
         }
 
         function getOrbitalDistance(semiMajorAxis, eccentricity, trueAnomaly) {
-          if (eccentricity === 0) return semiMajorAxis;
           return (
             (semiMajorAxis * (1 - eccentricity * eccentricity)) /
             (1 + eccentricity * Math.cos(trueAnomaly))
           );
         }
 
-        // ========== System Initialization ==========
+        // ========== Enhanced System Initialization ==========
         function initializeSystem() {
           const objects = [];
           const system = SOLAR_SYSTEM;
@@ -1572,127 +1586,104 @@
           star.x = 0;
           star.y = 0;
           star.isStar = true;
+          star._semiMajorAxis = 0;
           objects.push(star);
 
-          // Add planets
-          system.planets.forEach((planet) => {
-            const p = { ...planet };
-            p.argumentOfPeriapsisRad =
-              ((p.argumentOfPeriapsis || 0) * Math.PI) / 180;
-            p.inclinationRad = ((p.inclination || 0) * Math.PI) / 180;
-            p.trueAnomaly = Math.random() * Math.PI * 2;
-            p.meanAnomaly = calculateMeanAnomaly(
-              p.trueAnomaly,
-              p.eccentricity || 0
+          // Function to add celestial bodies with consistent parameters
+          function addBody(body, parent = null, isMoon = false) {
+            const b = { ...body };
+
+            // Store semi-major axis consistently
+            if (isMoon) {
+              // Moon distance scaling based on realism level
+              let moonDistanceScale;
+              if (realism === 1) moonDistanceScale = 8;
+              else if (realism === 10) moonDistanceScale = 20;
+              else moonDistanceScale = 30;
+
+              b._semiMajorAxis =
+                (b.distance_km || 0) * BASE_SCALE * moonDistanceScale;
+            } else {
+              // Use semiMajorAxis_au for comets, distance_au for others
+              const au = b.semiMajorAxis_au || b.distance_au || 0;
+              b._semiMajorAxis = au * AU_TO_KM * BASE_SCALE;
+            }
+
+            // Convert orbital parameters to radians
+            b.argumentOfPeriapsisRad =
+              ((b.argumentOfPeriapsis || 0) * Math.PI) / 180;
+            b.inclinationRad = ((b.inclination || 0) * Math.PI) / 180;
+
+            // Initialize orbital position
+            b.trueAnomaly = Math.random() * Math.PI * 2;
+            b.meanAnomaly = calculateMeanAnomaly(
+              b.trueAnomaly,
+              b.eccentricity || 0
             );
-            p.angularSpeed = p.period_days
-              ? (2 * Math.PI) / (p.period_days * 86400)
-              : 0;
-            p.distance_km = p.distance_au * AU_TO_KM;
-            p.isPlanet = true;
-            p.rotation = Math.random() * Math.PI * 2;
-            objects.push(p);
+
+            // Calculate angular speed from period
+            if (b.period_days) {
+              b.angularSpeed = (2 * Math.PI) / (b.period_days * 86400);
+            }
+
+            b.rotation = Math.random() * Math.PI * 2;
+
+            if (parent) {
+              b.isMoon = true;
+              b.parent = parent;
+            } else if (b.type === "dwarf") {
+              b.isDwarf = true;
+            } else if (b.type === "asteroid") {
+              b.isAsteroid = true;
+            } else if (b.type === "comet") {
+              b.isComet = true;
+            } else if (b.type === "star") {
+              b.isStar = true;
+            } else {
+              b.isPlanet = true;
+            }
+
+            objects.push(b);
+            return b;
+          }
+
+          // Add planets and their moons
+          system.planets.forEach((planetData) => {
+            const planet = addBody(planetData);
 
             // Add moons
-            p.moons.forEach((moon) => {
-              const m = { ...moon };
-              m.argumentOfPeriapsisRad =
-                ((m.argumentOfPeriapsis || 0) * Math.PI) / 180;
-              m.inclinationRad = ((m.inclination || 0) * Math.PI) / 180;
-              m.trueAnomaly = Math.random() * Math.PI * 2;
-              m.meanAnomaly = calculateMeanAnomaly(
-                m.trueAnomaly,
-                m.eccentricity || 0
-              );
-              m.angularSpeed = m.period_days
-                ? (2 * Math.PI) / (m.period_days * 86400)
-                : 0;
-              m.isMoon = true;
-              m.parent = p;
-              m.rotation = Math.random() * Math.PI * 2;
-              objects.push(m);
-            });
+            if (planetData.moons) {
+              planet.moons = [];
+              planetData.moons.forEach((moonData) => {
+                const moon = addBody(moonData, planet, true);
+                planet.moons.push(moon);
+              });
+            }
           });
 
-          // Add dwarf planets
-          system.dwarf_planets.forEach((dwarf) => {
-            const d = { ...dwarf };
-            d.argumentOfPeriapsisRad =
-              ((d.argumentOfPeriapsis || 0) * Math.PI) / 180;
-            d.inclinationRad = ((d.inclination || 0) * Math.PI) / 180;
-            d.trueAnomaly = Math.random() * Math.PI * 2;
-            d.meanAnomaly = calculateMeanAnomaly(
-              d.trueAnomaly,
-              d.eccentricity || 0
-            );
-            d.angularSpeed = d.period_days
-              ? (2 * Math.PI) / (d.period_days * 86400)
-              : 0;
-            d.distance_km = d.distance_au * AU_TO_KM;
-            d.isDwarf = true;
-            d.rotation = Math.random() * Math.PI * 2;
-            objects.push(d);
+          // Add dwarf planets and their moons
+          if (showDwarfs) {
+            system.dwarf_planets.forEach((dwarfData) => {
+              const dwarf = addBody(dwarfData);
 
-            // Add dwarf planet moons
-            d.moons.forEach((moon) => {
-              const m = { ...moon };
-              m.argumentOfPeriapsisRad =
-                ((m.argumentOfPeriapsis || 0) * Math.PI) / 180;
-              m.inclinationRad = ((m.inclination || 0) * Math.PI) / 180;
-              m.trueAnomaly = Math.random() * Math.PI * 2;
-              m.meanAnomaly = calculateMeanAnomaly(
-                m.trueAnomaly,
-                m.eccentricity || 0
-              );
-              m.angularSpeed = m.period_days
-                ? (2 * Math.PI) / (m.period_days * 86400)
-                : 0;
-              m.isMoon = true;
-              m.parent = d;
-              m.rotation = Math.random() * Math.PI * 2;
-              objects.push(m);
+              if (dwarfData.moons) {
+                dwarf.moons = [];
+                dwarfData.moons.forEach((moonData) => {
+                  const moon = addBody(moonData, dwarf, true);
+                  dwarf.moons.push(moon);
+                });
+              }
             });
-          });
+          }
 
-          // Add asteroids
+          // Add asteroids and comets
           if (showAsteroids) {
-            system.asteroids.forEach((asteroid) => {
-              const a = { ...asteroid };
-              a.argumentOfPeriapsisRad =
-                ((a.argumentOfPeriapsis || 0) * Math.PI) / 180;
-              a.inclinationRad = ((a.inclination || 0) * Math.PI) / 180;
-              a.trueAnomaly = Math.random() * Math.PI * 2;
-              a.meanAnomaly = calculateMeanAnomaly(
-                a.trueAnomaly,
-                a.eccentricity || 0
-              );
-              a.angularSpeed = a.period_days
-                ? (2 * Math.PI) / (a.period_days * 86400)
-                : 0;
-              a.distance_km = a.distance_au * AU_TO_KM;
-              a.isAsteroid = true;
-              a.rotation = Math.random() * Math.PI * 2;
-              objects.push(a);
+            system.asteroids.forEach((asteroidData) => {
+              const asteroid = addBody(asteroidData);
             });
 
-            // Add comets
-            system.comets.forEach((comet) => {
-              const c = { ...comet };
-              c.argumentOfPeriapsisRad =
-                ((c.argumentOfPeriapsis || 0) * Math.PI) / 180;
-              c.inclinationRad = ((c.inclination || 0) * Math.PI) / 180;
-              c.trueAnomaly = Math.random() * Math.PI * 2;
-              c.meanAnomaly = calculateMeanAnomaly(
-                c.trueAnomaly,
-                c.eccentricity || 0
-              );
-              c.angularSpeed = c.period_days
-                ? (2 * Math.PI) / (c.period_days * 86400)
-                : 0;
-              c.distance_km = c.distance_au * AU_TO_KM;
-              c.isComet = true;
-              c.rotation = Math.random() * Math.PI * 2;
-              objects.push(c);
+            system.comets.forEach((cometData) => {
+              const comet = addBody(cometData);
             });
           }
 
@@ -1706,50 +1697,39 @@
           return objects;
         }
 
-        // ========== Position Calculations ==========
-        function auToWorld(au) {
-          return au * AU_TO_KM * BASE_SCALE;
-        }
-
+        // ========== Fixed Position Calculation ==========
         function getObjectPosition(obj) {
           if (obj.isStar) return { x: 0, y: 0 };
 
           let centerX = 0,
             centerY = 0;
-          const trueAnomaly = obj.trueAnomaly || 0;
-          const eccentricity = obj.eccentricity || 0;
-          let semiMajorAxis = 0;
-          const argumentOfPeriapsis = obj.argumentOfPeriapsisRad || 0;
 
-          if (obj.isMoon) {
+          // Get parent position for moons
+          if (obj.isMoon && obj.parent) {
             const parentPos = getObjectPosition(obj.parent);
             centerX = parentPos.x;
             centerY = parentPos.y;
-            const moonDistanceScale =
-              realism === 1 ? 8 : realism === 10 ? 20 : 30;
-            semiMajorAxis =
-              (obj.distance_km || 0) * BASE_SCALE * moonDistanceScale;
-          } else {
-            semiMajorAxis = auToWorld(obj.distance_au || 0);
           }
 
+          const trueAnomaly = obj.trueAnomaly || 0;
+          const eccentricity = obj.eccentricity || 0;
+          const semiMajorAxis = obj._semiMajorAxis || 0;
+          const argumentOfPeriapsis = obj.argumentOfPeriapsisRad || 0;
+
+          // Calculate distance from focus (parent/star) - FIXED: use correct formula
+          let r;
           if (eccentricity > 0) {
-            const r = getOrbitalDistance(
-              semiMajorAxis,
-              eccentricity,
-              trueAnomaly
-            );
-            const angle = trueAnomaly + argumentOfPeriapsis;
-            return {
-              x: centerX + Math.cos(angle) * r,
-              y: centerY + Math.sin(angle) * r,
-            };
+            r = getOrbitalDistance(semiMajorAxis, eccentricity, trueAnomaly);
           } else {
-            return {
-              x: centerX + Math.cos(trueAnomaly) * semiMajorAxis,
-              y: centerY + Math.sin(trueAnomaly) * semiMajorAxis,
-            };
+            r = semiMajorAxis; // Circular orbit
           }
+
+          // Calculate position relative to center/orbit focus
+          const angle = trueAnomaly + argumentOfPeriapsis;
+          const x = centerX + Math.cos(angle) * r;
+          const y = centerY + Math.sin(angle) * r;
+
+          return { x, y };
         }
 
         function worldToScreen(wx, wy) {
@@ -1797,12 +1777,75 @@
           return Math.max(minZoom, Math.min(maxZoom, z));
         }
 
+        // ========== Corrected Orbit Drawing ==========
+        function drawEllipticalOrbit(
+          center,
+          semiMajorAxis,
+          eccentricity,
+          argumentOfPeriapsis,
+          zoomLevel,
+          isMoonOrbit = false
+        ) {
+          if (eccentricity >= 1 || semiMajorAxis <= 0) return;
+
+          const a = semiMajorAxis * zoomLevel; // Screen semi-major axis
+          const b = a * Math.sqrt(1 - eccentricity * eccentricity); // Screen semi-minor axis
+          const c = eccentricity * a; // Distance from center to focus
+
+          ctx.save();
+          ctx.translate(center.x, center.y);
+          ctx.rotate(argumentOfPeriapsis);
+
+          ctx.beginPath();
+
+          if (eccentricity < 0.1) {
+            // Nearly circular - draw as circle for performance
+            ctx.arc(0, 0, a, 0, Math.PI * 2);
+          } else {
+            // Draw ellipse with focus at (0,0) - FIXED: The parent is at (0,0), ellipse center at (-c, 0)
+            const centerX = -c;
+            const centerY = 0;
+
+            // Use parametric equation for accurate ellipse
+            ctx.moveTo(centerX + a, centerY);
+            for (let i = 1; i <= 360; i++) {
+              const theta = (i * Math.PI) / 180;
+              const x = centerX + a * Math.cos(theta);
+              const y = centerY + b * Math.sin(theta);
+              ctx.lineTo(x, y);
+            }
+          }
+
+          ctx.closePath();
+
+          ctx.strokeStyle = isMoonOrbit
+            ? "rgba(150, 200, 255, 0.15)"
+            : "rgba(100, 150, 255, 0.15)";
+          ctx.lineWidth = isMoonOrbit ? 1 : 2;
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        function drawCircularOrbit(
+          center,
+          radius,
+          zoomLevel,
+          isMoonOrbit = false
+        ) {
+          ctx.beginPath();
+          ctx.arc(center.x, center.y, radius * zoomLevel, 0, Math.PI * 2);
+          ctx.strokeStyle = isMoonOrbit
+            ? "rgba(150, 200, 255, 0.15)"
+            : "rgba(100, 150, 255, 0.2)";
+          ctx.lineWidth = isMoonOrbit ? 1 : 2;
+          ctx.stroke();
+        }
+
         // ========== Drawing Functions ==========
         function drawBackground() {
           if (!showStars) return;
 
           ctx.save();
-          // Draw fewer stars on mobile for performance
           const starCount = W * H < 500000 ? TOTAL_STARS / 2 : TOTAL_STARS;
           for (let i = 0; i < starCount; i++) {
             const star = backgroundStars[i];
@@ -1824,53 +1867,6 @@
           ctx.restore();
         }
 
-        function drawEllipticalOrbit(
-          center,
-          semiMajorAxis,
-          eccentricity,
-          argumentOfPeriapsis,
-          zoomLevel,
-          isMoonOrbit = false
-        ) {
-          if (eccentricity >= 1) return;
-
-          const a = semiMajorAxis * zoomLevel;
-          const b = a * Math.sqrt(1 - eccentricity * eccentricity);
-          // For elliptical orbit, one focus is at the parent (center)
-          // The ellipse center is offset from the focus by c = a * e
-          const c = eccentricity * a;
-
-          ctx.save();
-          ctx.translate(center.x, center.y);
-          ctx.rotate(argumentOfPeriapsis);
-          ctx.beginPath();
-
-          // Draw ellipse centered at (-c, 0) so the focus (parent) is at (0, 0)
-          ctx.ellipse(-c, 0, a, b, 0, 0, Math.PI * 2);
-
-          ctx.strokeStyle = isMoonOrbit
-            ? "rgba(150, 200, 255, 0.08)"
-            : "rgba(100, 150, 255, 0.15)";
-          ctx.lineWidth = isMoonOrbit ? 1 : 1.5;
-          ctx.stroke();
-          ctx.restore();
-        }
-
-        function drawCircularOrbit(
-          center,
-          radius,
-          zoomLevel,
-          isMoonOrbit = false
-        ) {
-          ctx.beginPath();
-          ctx.arc(center.x, center.y, radius * zoomLevel, 0, Math.PI * 2);
-          ctx.strokeStyle = isMoonOrbit
-            ? "rgba(150, 200, 255, 0.08)"
-            : "rgba(100, 150, 255, 0.15)";
-          ctx.lineWidth = isMoonOrbit ? 1 : 1.5;
-          ctx.stroke();
-        }
-
         function drawObject(obj) {
           if (!showMoons && obj.isMoon) return;
           if (!showDwarfs && obj.isDwarf) return;
@@ -1882,9 +1878,9 @@
           // Draw planet orbits BEFORE drawing planets so planets appear on top
           if (showOrbits && !obj.isMoon && !obj.isStar) {
             const starScreenPos = worldToScreen(0, 0);
-            const semiMajorAxis = auToWorld(obj.distance_au || 0);
+            const semiMajorAxis = obj._semiMajorAxis || 0;
 
-            if (ellipticalOrbits && obj.eccentricity > 0) {
+            if (obj.eccentricity > 0.001) {
               drawEllipticalOrbit(
                 starScreenPos,
                 semiMajorAxis,
@@ -2010,16 +2006,19 @@
             );
           }
 
-          // Draw moon orbits AFTER drawing the planet
-          if (obj.moons && obj.moons.length > 0 && showOrbits) {
+          // Draw moon orbits (only if showMoonOrbits is true)
+          if (
+            obj.moons &&
+            obj.moons.length > 0 &&
+            showOrbits &&
+            showMoonOrbits &&
+            showMoons
+          ) {
             const parentScreenPos = screenPos;
             obj.moons.forEach((moon) => {
-              const moonDistanceScale =
-                realism === 1 ? 8 : realism === 10 ? 20 : 30;
-              const semiMajorAxis =
-                (moon.distance_km || 0) * BASE_SCALE * moonDistanceScale;
+              const semiMajorAxis = moon._semiMajorAxis || 0;
 
-              if (ellipticalOrbits && moon.eccentricity > 0) {
+              if (moon.eccentricity > 0.001) {
                 drawEllipticalOrbit(
                   parentScreenPos,
                   semiMajorAxis,
@@ -2079,7 +2078,7 @@
           hygiea: "Гигея",
           halley: "Комета Галлея",
           halebopp: "Хейла-Боппа",
-          "67p": "Чурюмова-Герасименко",
+          "67p": "Чурюмова-Gerasimenko",
         };
 
         const TYPE_RU = {
@@ -2188,24 +2187,19 @@
 
         window.addEventListener("mouseup", () => (isDragging = false));
 
-        // Touch handling - improved for mobile
         canvas.addEventListener("touchstart", (ev) => {
           ev.preventDefault();
           if (following) stopFollow();
 
-          // Convert touch list to array
           const touches = Array.from(ev.touches);
 
-          // Store touches with their positions
-          touches.forEach((touch) => {
-            ongoingTouches.push({
-              identifier: touch.identifier,
-              x: touch.clientX,
-              y: touch.clientY,
-              prevX: touch.clientX,
-              prevY: touch.clientY,
-            });
-          });
+          ongoingTouches = touches.map((touch) => ({
+            identifier: touch.identifier,
+            x: touch.clientX,
+            y: touch.clientY,
+            prevX: touch.clientX,
+            prevY: touch.clientY,
+          }));
 
           if (ongoingTouches.length === 2) {
             const a = ongoingTouches[0];
@@ -2221,13 +2215,13 @@
         canvas.addEventListener("touchmove", (ev) => {
           ev.preventDefault();
 
-          // Update ongoing touches
-          Array.from(ev.touches).forEach((touch) => {
+          const currentTouches = Array.from(ev.touches);
+
+          currentTouches.forEach((touch) => {
             const idx = ongoingTouches.findIndex(
               (o) => o.identifier === touch.identifier
             );
             if (idx >= 0) {
-              // Store previous position for movement calculation
               ongoingTouches[idx].prevX = ongoingTouches[idx].x;
               ongoingTouches[idx].prevY = ongoingTouches[idx].y;
               ongoingTouches[idx].x = touch.clientX;
@@ -2236,14 +2230,12 @@
           });
 
           if (ongoingTouches.length === 1) {
-            // Single finger drag - pan camera
             const t = ongoingTouches[0];
             if (t.prevX !== undefined && t.prevY !== undefined) {
               offsetX += t.x - t.prevX;
               offsetY += t.y - t.prevY;
             }
           } else if (ongoingTouches.length === 2) {
-            // Two finger pinch - zoom
             const a = ongoingTouches[0];
             const b = ongoingTouches[1];
             const dist = Math.hypot(a.x - b.x, a.y - b.y);
@@ -2258,7 +2250,6 @@
               const prevZoom = zoom;
               zoom = clampZoom(zoom * ratio);
 
-              // Adjust offset to keep zoom centered on pinch point
               offsetX -= focal.x * (zoom - prevZoom);
               offsetY -= focal.y * (zoom - prevZoom);
             }
@@ -2271,7 +2262,6 @@
         canvas.addEventListener("touchend", (ev) => {
           ev.preventDefault();
 
-          // Remove ended touches
           Array.from(ev.changedTouches).forEach((touch) => {
             const idx = ongoingTouches.findIndex(
               (o) => o.identifier === touch.identifier
@@ -2285,6 +2275,22 @@
           }
         });
 
+        let lastTapTime = 0;
+        canvas.addEventListener("touchend", function (ev) {
+          const currentTime = new Date().getTime();
+          const tapLength = currentTime - lastTapTime;
+          if (tapLength < 300 && tapLength > 0) {
+            const touch = ev.changedTouches[0];
+            const focalWorld = screenToWorld(touch.clientX, touch.clientY);
+            const prevZoom = zoom;
+            zoom = clampZoom(zoom * 1.5);
+            offsetX -= focalWorld.x * (zoom - prevZoom);
+            offsetY -= focalWorld.y * (zoom - prevZoom);
+            updateUI();
+          }
+          lastTapTime = currentTime;
+        });
+
         canvas.addEventListener("wheel", (e) => {
           e.preventDefault();
           const wheel = -e.deltaY * 0.001;
@@ -2296,7 +2302,6 @@
           updateUI();
         });
 
-        // Keyboard controls
         window.addEventListener("keydown", (e) => {
           const key = e.key.toLowerCase();
           keys[key] = true;
@@ -2641,14 +2646,14 @@
 
         function updateObjectCount() {
           if (!ui.objectCount) return;
-          let visibleCount = 1; // Star
+          let visibleCount = 1;
           SOLAR_SYSTEM.planets.forEach((p) => {
-            visibleCount++; // Planet
+            visibleCount++;
             if (showMoons) visibleCount += p.moons?.length || 0;
           });
           if (showDwarfs) {
             SOLAR_SYSTEM.dwarf_planets.forEach((d) => {
-              visibleCount++; // Dwarf planet
+              visibleCount++;
               if (showMoons) visibleCount += d.moons?.length || 0;
             });
           }
@@ -2679,19 +2684,20 @@
               if (!obj.isStar && !obj.isMoon) {
                 if (!showDwarfs && obj.isDwarf) return;
                 if (!showAsteroids && (obj.isAsteroid || obj.isComet)) return;
-                const orbitRadius = auToWorld(obj.distance_au || 0);
-                const starScreenPos = worldToScreen(0, 0);
 
-                if (ellipticalOrbits && obj.eccentricity > 0) {
+                const starScreenPos = worldToScreen(0, 0);
+                const semiMajorAxis = obj._semiMajorAxis || 0;
+
+                if (obj.eccentricity > 0.001) {
                   drawEllipticalOrbit(
                     starScreenPos,
-                    orbitRadius,
+                    semiMajorAxis,
                     obj.eccentricity,
                     obj.argumentOfPeriapsisRad || 0,
                     zoom
                   );
                 } else {
-                  drawCircularOrbit(starScreenPos, orbitRadius, zoom);
+                  drawCircularOrbit(starScreenPos, semiMajorAxis, zoom);
                 }
               }
             });
@@ -2806,6 +2812,9 @@
 
         ui.realismSelect.addEventListener("change", () => {
           realism = parseFloat(ui.realismSelect.value);
+          // Reinitialize system with new realism setting
+          initializeSystem();
+          populateObjectList();
           saveCurrentSettings();
         });
 
@@ -2834,8 +2843,8 @@
           saveCurrentSettings();
         });
 
-        ui.toggleElliptical.addEventListener("change", () => {
-          ellipticalOrbits = ui.toggleElliptical.checked;
+        ui.toggleMoonOrbits.addEventListener("change", () => {
+          showMoonOrbits = ui.toggleMoonOrbits.checked;
           saveCurrentSettings();
         });
 
@@ -2848,6 +2857,7 @@
 
         ui.toggleDwarfs.addEventListener("change", () => {
           showDwarfs = ui.toggleDwarfs.checked;
+          initializeSystem();
           populateObjectList();
           updateObjectCount();
           saveCurrentSettings();
@@ -2855,7 +2865,7 @@
 
         ui.toggleAsteroids.addEventListener("change", () => {
           showAsteroids = ui.toggleAsteroids.checked;
-          initializeSystem(); // Re-initialize to include/exclude asteroids
+          initializeSystem();
           populateObjectList();
           updateObjectCount();
           saveCurrentSettings();
@@ -2887,7 +2897,7 @@
             showOrbits: showOrbits,
             showUI: showUI,
             showLabels: showLabels,
-            ellipticalOrbits: ellipticalOrbits,
+            showMoonOrbits: showMoonOrbits,
             showMoons: showMoons,
             showDwarfs: showDwarfs,
             showAsteroids: showAsteroids,
@@ -2926,10 +2936,10 @@
               saved.showLabels !== undefined
                 ? saved.showLabels
                 : DEFAULT_SETTINGS.showLabels;
-            ellipticalOrbits =
-              saved.ellipticalOrbits !== undefined
-                ? saved.ellipticalOrbits
-                : DEFAULT_SETTINGS.ellipticalOrbits;
+            showMoonOrbits =
+              saved.showMoonOrbits !== undefined
+                ? saved.showMoonOrbits
+                : DEFAULT_SETTINGS.showMoonOrbits;
             showMoons =
               saved.showMoons !== undefined
                 ? saved.showMoons
@@ -2962,7 +2972,7 @@
             showOrbits = DEFAULT_SETTINGS.showOrbits;
             showUI = DEFAULT_SETTINGS.showUI;
             showLabels = DEFAULT_SETTINGS.showLabels;
-            ellipticalOrbits = DEFAULT_SETTINGS.ellipticalOrbits;
+            showMoonOrbits = DEFAULT_SETTINGS.showMoonOrbits;
             showMoons = DEFAULT_SETTINGS.showMoons;
             showDwarfs = DEFAULT_SETTINGS.showDwarfs;
             showAsteroids = DEFAULT_SETTINGS.showAsteroids;
@@ -2978,8 +2988,7 @@
           if (ui.toggleOrbits) ui.toggleOrbits.checked = showOrbits;
           if (ui.toggleUI) ui.toggleUI.checked = showUI;
           if (ui.toggleLabels) ui.toggleLabels.checked = showLabels;
-          if (ui.toggleElliptical)
-            ui.toggleElliptical.checked = ellipticalOrbits;
+          if (ui.toggleMoonOrbits) ui.toggleMoonOrbits.checked = showMoonOrbits;
           if (ui.toggleMoons) ui.toggleMoons.checked = showMoons;
           if (ui.toggleDwarfs) ui.toggleDwarfs.checked = showDwarfs;
           if (ui.toggleAsteroids) ui.toggleAsteroids.checked = showAsteroids;
@@ -3017,7 +3026,7 @@
           if (ui.lblShowOrbits) ui.lblShowOrbits.textContent = t.lblShowOrbits;
           if (ui.lblShowUI) ui.lblShowUI.textContent = t.lblShowUI;
           if (ui.lblShowLabels) ui.lblShowLabels.textContent = t.lblShowLabels;
-          if (ui.lblElliptical) ui.lblElliptical.textContent = t.lblElliptical;
+          if (ui.lblMoonOrbits) ui.lblMoonOrbits.textContent = t.lblMoonOrbits;
           if (ui.lblShowMoons) ui.lblShowMoons.textContent = t.lblShowMoons;
           if (ui.lblShowDwarfs) ui.lblShowDwarfs.textContent = t.lblShowDwarfs;
           if (ui.lblShowAsteroids)
@@ -3054,6 +3063,14 @@
             ui.pauseBtn.title =
               LANG === "ru" ? "Пауза симуляции" : "Pause simulation";
 
+          // FIX 1: Update realism mode options immediately
+          if (ui.realismSelect) {
+            const options = ui.realismSelect.options;
+            if (options[0]) options[0].textContent = t.interactiveMode;
+            if (options[1]) options[1].textContent = t.realisticMode;
+            if (options[2]) options[2].textContent = t.educationalMode;
+          }
+
           updatePauseButton();
           updateObjectCount();
           if (ui.currentSystem)
@@ -3062,6 +3079,15 @@
                 ? `Система: ${SOLAR_SYSTEM.name}`
                 : `System: ${SOLAR_SYSTEM.name}`;
 
+          // Update infoBox if it's open
+          if (selectedObject) {
+            showInfo(selectedObject);
+          }
+
+          // Update object list
+          populateObjectList();
+
+          // Update follow status
           if (following && followingObject) {
             if (ui.followedObject)
               ui.followedObject.textContent = localizedName(followingObject);
